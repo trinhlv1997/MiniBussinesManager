@@ -40,6 +40,17 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   "task.status": "Đổi trạng thái công việc",
   "task.cancel_request": "Gửi yêu cầu hủy công việc",
   "task.cancel_reject": "Từ chối yêu cầu hủy công việc",
+  "lead.create": "Thêm khách tiềm năng",
+  "lead.update": "Sửa khách tiềm năng",
+  "lead.delete": "Xoá khách tiềm năng",
+  "lead.convert": "Thêm khách tiềm năng vào danh sách khách hàng",
+  "lead.start": "Bắt đầu chăm sóc khách tiềm năng",
+  "lead.lost": "Đóng khách tiềm năng (không thành công)",
+  "lead.reopen": "Mở lại khách tiềm năng",
+  "strategy.create": "Thêm tab chiến lược",
+  "strategy.update": "Sửa chiến lược",
+  "strategy.delete": "Xoá tab chiến lược",
+  "strategy.reorder": "Sắp xếp tab chiến lược",
   "team.create": "Tạo nhóm",
   "team.update": "Sửa nhóm",
   "team.delete": "Xoá nhóm",
@@ -55,6 +66,8 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   company_settings: "Cài đặt",
   task: "Công việc",
   team: "Nhóm",
+  lead: "Khách tiềm năng",
+  strategy: "Chiến lược",
 };
 
 export const auditActionLabel = (action: string) => AUDIT_ACTION_LABELS[action] ?? action;

@@ -14,10 +14,12 @@ export const ROLE_LABELS: Record<Role, string> = {
 
 export const MODULES = [
   "dashboard",
+  "strategy",
   "tasks",
   "teams",
   "employees",
   "customers",
+  "leads",
   "products",
   "inventory",
   "reports",
@@ -31,8 +33,8 @@ const ROLE_MODULES: Record<Role, readonly Module[]> = {
   admin: MODULES,
   // Quản lý: như Nhân viên + Báo cáo, và quản lý công việc của nhóm mình (xem shared/tasks.ts).
   // "teams" với Quản lý: chỉ xem nhóm mình và thêm / bớt thành viên (services/teams.ts kiểm tra).
-  manager: ["tasks", "teams", "customers", "products", "inventory", "reports"],
-  employee: ["tasks", "customers", "products", "inventory"],
+  manager: ["strategy", "tasks", "teams", "customers", "leads", "products", "inventory", "reports"],
+  employee: ["strategy", "tasks", "customers", "leads", "products", "inventory"],
 };
 
 export function canAccess(role: Role | null | undefined, module: Module): boolean {
@@ -65,3 +67,13 @@ export const canSeeCostPrice = (role: Role) => role !== "employee";
  * chính là giá nhập. Nhân viên vẫn xem được danh sách phiếu nhập (đã ẩn tiền), vẫn Xuất kho và Điều chỉnh.
  */
 export const canImportStock = (role: Role) => role !== "employee";
+
+/**
+ * Khách tiềm năng: Quản trị và Quản lý thấy tất cả, giao người phụ trách (PIC) và xoá hồ sơ.
+ * Nhân viên chỉ thấy khách mình phụ trách hoặc tự nhập; khách mới tự giao cho chính họ.
+ * Chuyển khách NPP (VIP) thành khách hàng vẫn theo canAssignTier.
+ */
+export const managesAllLeads = (role: Role) => role !== "employee";
+
+/** Chiến lược: mọi vai trò xem; chỉ Quản trị thêm / đổi tên / ẩn / xoá / sắp xếp tab và sửa nội dung. */
+export const canEditStrategy = (role: Role) => role === "admin";

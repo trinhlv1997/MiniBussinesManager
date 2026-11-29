@@ -31,6 +31,7 @@ export default function TeamsPage() {
     {
       key: "name",
       header: "Nhóm",
+      className: "min-w-32 whitespace-normal",
       cell: (row) => (
         <div>
           <p className="font-medium">{row.name}</p>
@@ -42,6 +43,7 @@ export default function TeamsPage() {
     {
       key: "members",
       header: "Thành viên",
+      className: "min-w-40 whitespace-normal",
       cell: (row) => (
         <span className="text-sm">
           <span className="font-medium tabular-nums">{row.memberIds.length}</span>
@@ -58,7 +60,7 @@ export default function TeamsPage() {
           <div className="flex justify-end gap-1">
             <Button variant="ghost" size="sm" onClick={() => setDialog({ kind: "form", team: row })} aria-label={`Sửa ${row.name}`}>
               <Pencil aria-hidden />
-              Sửa
+              <span className="max-xl:sr-only">Sửa</span>
             </Button>
             <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setDialog({ kind: "delete", team: row })} aria-label={`Xoá ${row.name}`}>
               <Trash2 aria-hidden />
@@ -67,7 +69,7 @@ export default function TeamsPage() {
         ) : (
           <Button variant="ghost" size="sm" onClick={() => setDialog({ kind: "members", team: row })} aria-label={`Thành viên ${row.name}`}>
             <UserPlus aria-hidden />
-            Thành viên
+            <span className="max-xl:sr-only">Thành viên</span>
           </Button>
         ),
     },

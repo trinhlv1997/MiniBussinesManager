@@ -32,7 +32,7 @@ export default function EmployeesPage() {
 
   const columns: Column<Employee>[] = [
     { key: "code", header: "Mã", sortKey: "code", cell: (row) => <span className="font-medium">{row.code}</span> },
-    { key: "fullName", header: "Họ và tên", sortKey: "fullName", cell: (row) => row.fullName },
+    { key: "fullName", header: "Họ và tên", sortKey: "fullName", cardTitle: true, cell: (row) => row.fullName },
     { key: "phone", header: "Số điện thoại", className: "hidden md:table-cell", cell: (row) => row.phone ?? "—" },
     { key: "position", header: "Chức vụ", className: "hidden lg:table-cell", cell: (row) => row.position ?? "—" },
     {

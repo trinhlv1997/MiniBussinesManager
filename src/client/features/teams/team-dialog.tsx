@@ -176,7 +176,7 @@ export function TeamDialog({ team, teams, candidates, onClose }: { team?: Team; 
         hint={`Tick nhân viên chưa có tài khoản để tạo tài khoản cho họ (tối đa ${MAX_NEW_MEMBER_ACCOUNTS} người mỗi lần lưu).`}
       >
         {() => (
-          <div className="grid max-h-80 gap-0.5 overflow-y-auto rounded-lg border p-1.5">
+          <div className="grid max-h-80 grid-cols-1 gap-0.5 overflow-y-auto rounded-lg border p-1.5">
             {rows.map((row) => {
               const { candidate } = row;
               if (candidate.userId !== null) {
@@ -248,7 +248,7 @@ export function TeamMembersDialog({ team, teams, candidates, onClose }: { team: 
     >
       <Field label={`Thành viên (${memberIds.length})`} error={form.formState.errors.memberIds}>
         {() => (
-          <div className="grid max-h-80 gap-0.5 overflow-y-auto rounded-lg border p-1.5">
+          <div className="grid max-h-80 grid-cols-1 gap-0.5 overflow-y-auto rounded-lg border p-1.5">
             {rows.map((row) => {
               const userId = row.candidate.userId;
               const note = userId === null ? "nhờ Quản trị tạo tài khoản" : row.elsewhere ? `đang ở nhóm ${row.elsewhere}` : undefined;

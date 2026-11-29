@@ -2,6 +2,8 @@ import {
   BookOpen,
   Boxes,
   ClipboardList,
+  Compass,
+  Megaphone,
   ChartColumn,
   History,
   LayoutDashboard,
@@ -42,6 +44,13 @@ export const NAVIGATION: NavigationItem[] = [
     description: "Giao việc, theo dõi tiến độ trên bảng Kanban.",
   },
   {
+    path: "/chien-luoc",
+    label: "Chiến lược",
+    module: "strategy",
+    icon: Compass,
+    description: "Chiến lược kinh doanh: mục tiêu, KPI và kế hoạch hành động theo từng mảng.",
+  },
+  {
     path: "/nhan-vien",
     label: "Nhân viên",
     module: "employees",
@@ -54,6 +63,13 @@ export const NAVIGATION: NavigationItem[] = [
     module: "customers",
     icon: UserRound,
     description: "Quản lý thông tin và ghi chú khách hàng.",
+  },
+  {
+    path: "/khach-tiem-nang",
+    label: "Khách tiềm năng",
+    module: "leads",
+    icon: Megaphone,
+    description: "Khách từ quảng cáo đang chăm sóc, thêm vào danh sách khách hàng khi chốt được.",
   },
   {
     path: "/san-pham",

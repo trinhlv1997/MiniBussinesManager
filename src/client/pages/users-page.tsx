@@ -41,7 +41,7 @@ export default function UsersPage() {
     {
       key: "employee",
       header: "Nhân viên gắn",
-      className: "hidden md:table-cell",
+      className: "hidden md:table-cell whitespace-normal",
       cell: (row) => (row.employeeCode ? `${row.employeeCode} · ${row.employeeName}` : "—"),
     },
     {
@@ -63,11 +63,11 @@ export default function UsersPage() {
         <div className="flex justify-end gap-1">
           <Button variant="ghost" size="sm" onClick={() => setDialog({ kind: "edit", user: row })} aria-label={`Sửa ${row.username}`}>
             <Pencil aria-hidden />
-            Sửa
+            <span className="max-xl:sr-only">Sửa</span>
           </Button>
           <Button variant="ghost" size="sm" onClick={() => setDialog({ kind: "password", user: row })} aria-label={`Đặt lại mật khẩu ${row.username}`}>
             <KeyRound aria-hidden />
-            Mật khẩu
+            <span className="max-xl:sr-only">Mật khẩu</span>
           </Button>
         </div>
       ),

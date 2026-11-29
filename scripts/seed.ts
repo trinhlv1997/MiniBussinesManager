@@ -141,6 +141,7 @@ WHERE code = 'NV0006' AND deleted_at IS NULL
 ${resetDemoAccountSql(DEMO_STAFF_USERNAME, staffHash, "employee")}`);
     console.log(`Tài khoản Nhân viên demo: ${DEMO_STAFF_USERNAME} / ${DEMO_STAFF_PASSWORD}`);
     await seedTaskDemo(required(setting("PASSWORD_PEPPER"), "PASSWORD_PEPPER"));
+    seedLeadDemo();
   }
 }
 
@@ -216,4 +217,28 @@ INSERT INTO task_history (task_id, actor_id, field, new_value, created_at)
 SELECT id, assigner_id, 'created', title, created_at FROM tasks WHERE id NOT IN (SELECT task_id FROM task_history);`);
   executeSql(statements.join("\n"));
   console.log("Tài khoản demo công việc: quanly / quanly (Quản lý), nhanvien2 / nhanvien2, nhanvien3 / nhanvien3");
+}
+
+/** Khách tiềm năng mẫu (chỉ --local, chỉ khi bảng leads còn trống): đủ mức tiềm năng, nguồn và trạng thái. */
+function seedLeadDemo() {
+  const pic = (code: string) => `(SELECT id FROM employees WHERE code = '${code}')`;
+  // [tên, sđt, địa chỉ, ghi chú, PIC, tiềm năng, bắt đầu (ngày so với hôm nay), loại, nguồn, trạng thái, lý do]
+  const demo: [string, string, string, string, string, string, number, string, string, string, string | null][] = [
+    ["Anh Hùng - Điện nước Hùng Phát", "0912000101", "Hà Đông, Hà Nội", "Hỏi giá ổ cắm thông minh số lượng 50 cái", "NV0006", "high", -2, "normal", "facebook", "caring", null],
+    ["Chị Lan - Cửa hàng Lan Anh", "0912000102", "Long Biên, Hà Nội", "Muốn làm đại lý khu vực", "NV0006", "high", -5, "normal", "zalo", "caring", null],
+    ["Công ty TNHH Điện Sáng Miền Bắc", "0912000103", "KCN Bắc Thăng Long", "Quan tâm làm nhà phân phối, hẹn gặp tuần sau", "NV0004", "high", -7, "vip", "google", "caring", null],
+    ["Anh Minh", "0912000104", "Cầu Giấy, Hà Nội", "Mua lẻ camera cho nhà", "NV0008", "medium", -1, "basic", "tiktok", "caring", null],
+    ["Chị Hoa", "0912000105", "Thanh Xuân, Hà Nội", "Chưa nghe máy lần 1", "NV0008", "low", 0, "basic", "facebook", "caring", null],
+    ["Anh Dũng - Điện máy Dũng Tiến", "0912000106", "Bắc Ninh", "Đã chốt lô đầu tiên", "NV0006", "high", -12, "normal", "facebook", "converted", null],
+    ["Chị Thu", "0912000107", "Hoàng Mai, Hà Nội", "Hỏi bếp từ", "NV0004", "medium", -9, "basic", "website", "lost", "Chê giá cao, đã mua bên khác"],
+    ["Anh Tú", "0912000108", "Nam Từ Liêm, Hà Nội", "", "NV0008", "medium", -3, "basic", "referral", "caring", null],
+  ];
+  const day = (offset: number) => `date('now', '+7 hours', '${offset >= 0 ? "+" : ""}${offset} day')`;
+  const rows = demo.map(([name, phone, address, note, employee, potential, start, tier, source, status, lostReason]) =>
+    `(${sqlText(name)}, ${sqlText(phone)}, ${sqlText(address)}, ${note ? sqlText(note) : "NULL"}, ${pic(employee)}, '${potential}', ${day(start)}, '${tier}', '${source}', '${status}', ${lostReason ? sqlText(lostReason) : "NULL"}, ${sqlText(toSearchText(name, phone, address, note))}, 1, 1)`,
+  );
+  executeSql(`
+INSERT INTO leads (name, phone, address, note, pic_employee_id, potential, start_date, tier, source, status, lost_reason, search_text, created_by, updated_by)
+SELECT * FROM (VALUES ${rows.join(",\n  ")}) WHERE NOT EXISTS (SELECT 1 FROM leads);`);
+  console.log("Đã thêm khách tiềm năng mẫu (nếu bảng còn trống).");
 }

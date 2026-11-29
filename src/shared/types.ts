@@ -1,3 +1,5 @@
+import type { StrategyColor, StrategyIcon } from "./strategy";
+import type { LeadPotential, LeadSource, LeadStatus } from "./leads";
 import type { TaskHistoryField, TaskPriority, TaskStatus } from "./tasks";
 import type { Role } from "./permissions";
 import type {
@@ -364,4 +366,74 @@ export type TeamCandidate = {
   position: string | null;
   /** Nhóm hiện tại của tài khoản (null = chưa thuộc nhóm nào). */
   teamId: number | null;
+};
+
+/** Khách tiềm năng (từ quảng cáo). PIC = nhân viên phụ trách; mã, tên lấy kèm để hiển thị. */
+export type Lead = {
+  id: number;
+  name: string;
+  phone: string;
+  address: string | null;
+  note: string | null;
+  picEmployeeId: number | null;
+  picEmployeeCode: string | null;
+  picEmployeeName: string | null;
+  potential: LeadPotential;
+  /** null = chưa liên hệ (trạng thái "Chưa liên hệ"). */
+  startDate: string | null;
+  tier: CustomerTier;
+  source: LeadSource | null;
+  status: LeadStatus;
+  lostReason: string | null;
+  /** Khách hàng chính thức được tạo khi "Thêm vào danh sách". */
+  customerId: number | null;
+  customerCode: string | null;
+  convertedAt: string | null;
+  convertedBy: number | null;
+  createdBy: number | null;
+  updatedBy: number | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type LeadSummary = Record<LeadStatus, number>;
+
+export type StrategyGoal = { id: number; title: string; unit: string | null; target: number; current: number };
+
+export type StrategyAction = {
+  id: number;
+  title: string;
+  ownerEmployeeId: number | null;
+  ownerName: string | null;
+  dueDate: string | null;
+  done: boolean;
+};
+
+/** Bước trong bảng quy trình (vd quy trình tìm kiếm khách hàng); ghi chú theo loại khách null = áp dụng chung. */
+export type StrategyStep = {
+  id: number;
+  title: string;
+  description: string | null;
+  timing: string | null;
+  output: string | null;
+  nppNote: string | null;
+  dealerNote: string | null;
+  retailNote: string | null;
+  optional: boolean;
+};
+
+/** Một tab chiến lược kèm mục tiêu / KPI và kế hoạch hành động (ít dữ liệu nên trả cả trong một lần). */
+export type Strategy = {
+  id: number;
+  name: string;
+  color: StrategyColor;
+  icon: StrategyIcon;
+  description: string | null;
+  hidden: boolean;
+  sortOrder: number;
+  steps: StrategyStep[];
+  goals: StrategyGoal[];
+  actions: StrategyAction[];
+  updatedBy: number | null;
+  updatedAt: string;
 };

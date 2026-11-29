@@ -37,7 +37,8 @@ export function AppLayout() {
   return (
     <TooltipProvider delayDuration={200}>
       <DocumentTitle />
-      <SidebarProvider>
+      {/* Tablet, laptop nhỏ (< 1280px): menu thu gọn thành biểu tượng để nội dung đủ rộng; bấm nút ở thanh trên để mở. */}
+      <SidebarProvider defaultOpen={typeof window === "undefined" || window.innerWidth >= 1280}>
         <AppSidebar />
         <SidebarInset className="min-w-0">
           <AppHeader />

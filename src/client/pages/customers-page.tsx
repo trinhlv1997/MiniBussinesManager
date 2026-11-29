@@ -50,11 +50,11 @@ export default function CustomersPage() {
 
   const columns: Column<Customer>[] = [
     { key: "code", header: "Mã", sortKey: "code", cell: (row) => <span className="font-medium">{row.code}</span> },
-    { key: "name", header: "Tên khách hàng", sortKey: "name", cell: (row) => row.name },
+    { key: "name", header: "Tên khách hàng", sortKey: "name", cardTitle: true, className: "min-w-40 whitespace-normal", cell: (row) => row.name },
     { key: "type", header: "Loại", sortKey: "type", cell: (row) => <CustomerTypeBadge type={row.type} /> },
     // Sắp xếp giảm dần theo hạng đưa khách VIP lên đầu ('vip' > 'normal').
     { key: "tier", header: "Hạng", sortKey: "tier", cell: (row) => <CustomerTierBadge tier={row.tier} /> },
-    { key: "contact", header: "Người liên hệ", className: "hidden lg:table-cell", cell: (row) => row.contactName ?? "—" },
+    { key: "contact", header: "Người liên hệ", className: "hidden lg:table-cell whitespace-normal", cell: (row) => row.contactName ?? "—" },
     { key: "phone", header: "Số điện thoại", className: "hidden md:table-cell", cell: (row) => row.phone ?? "—" },
     {
       key: "address",
@@ -69,7 +69,7 @@ export default function CustomersPage() {
     {
       key: "careEmployee",
       header: "NV chăm sóc",
-      className: "hidden lg:table-cell",
+      className: "hidden lg:table-cell whitespace-normal",
       cell: (row) => row.careEmployeeName ?? <span className="text-muted-foreground">Chưa phân công</span>,
     },
     {
@@ -151,7 +151,7 @@ export default function CustomersPage() {
         {can("employees") && (
           <CareEmployeeFilter value={filters.careEmployeeId} onChange={(careEmployeeId) => params.update({ careEmployeeId })} />
         )}
-        <div className="w-40">
+        <div className="w-full sm:w-40">
           <DatePicker
             label="Tạo từ ngày"
             placeholder="Tạo từ ngày"
@@ -159,7 +159,7 @@ export default function CustomersPage() {
             onChange={(createdFrom) => params.update({ createdFrom })}
           />
         </div>
-        <div className="w-40">
+        <div className="w-full sm:w-40">
           <DatePicker
             label="Tạo đến ngày"
             placeholder="Đến ngày"

@@ -99,6 +99,41 @@
       "when": 1795680540897,
       "tag": "0013_task_status_note",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1795941977971,
+      "tag": "0014_leads",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1795944551414,
+      "tag": "0015_strategy",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1795946265723,
+      "tag": "0016_strategy_steps",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1795946572567,
+      "tag": "0017_lead_new_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1795947070177,
+      "tag": "0018_strategy_default_processes",
+      "breakpoints": true
     }
   ]
 }

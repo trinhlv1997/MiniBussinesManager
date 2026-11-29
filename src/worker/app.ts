@@ -10,6 +10,8 @@ import { auditRoutes, userNameRoutes, userRoutes } from "./routes/admin";
 import { dashboardRoutes, reportRoutes } from "./routes/analytics";
 import { authRoutes } from "./routes/auth";
 import { inventoryRoutes } from "./routes/inventory";
+import { leadRoutes } from "./routes/leads";
+import { strategyRoutes } from "./routes/strategy";
 import { taskRoutes, teamRoutes } from "./routes/tasks";
 import {
   categoryRoutes,
@@ -59,10 +61,12 @@ const catalogGuard = (routes: Hono<AppEnv>) =>
 app.get("/health", (c) => ok(c, { status: "ok" }));
 app.route("/auth", authRoutes);
 app.route("/user-names", userNameRoutes);
+app.route("/strategies", guarded("strategy", strategyRoutes));
 app.route("/tasks", guarded("tasks", taskRoutes));
 app.route("/teams", guarded("teams", teamRoutes));
 app.route("/employees", guarded("employees", employeeRoutes));
 app.route("/customers", guarded("customers", customerRoutes));
+app.route("/leads", guarded("leads", leadRoutes));
 app.route("/products", catalogGuard(productRoutes));
 app.route("/product-categories", catalogGuard(categoryRoutes));
 app.route("/inventory", guarded("inventory", inventoryRoutes));

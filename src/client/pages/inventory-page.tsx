@@ -32,6 +32,7 @@ import { useUserNames } from "@/features/users/use-user-names";
 const stockColumns: Column<Product>[] = [
   {
     key: "sku",
+    cardHidden: true,
     header: "Mã SKU",
     sortKey: "sku",
     className: "hidden sm:table-cell",
@@ -75,7 +76,7 @@ const stockColumns: Column<Product>[] = [
     className: "hidden text-right lg:table-cell",
     cell: (row) => <span className="tabular-nums">{row.costPrice === null ? "—" : formatVnd(row.quantity * row.costPrice)}</span>,
   },
-  { key: "stock", header: "Tình trạng", className: "hidden sm:table-cell", cell: (row) => <StockBadge status={row.stockStatus} /> },
+  { key: "stock", header: "Tình trạng", className: "hidden sm:table-cell", cardHidden: true, cell: (row) => <StockBadge status={row.stockStatus} /> },
 ];
 
 /** Nhân viên không xem được giá nhập nên bỏ cột "Giá trị tồn" (server cũng trả giá nhập rỗng). */
@@ -221,10 +222,10 @@ function HistoryTab() {
           options={optionsFrom(TRANSACTION_STATUS_LABELS)}
           onChange={(status) => params.update({ status })}
         />
-        <div className="w-40">
+        <div className="w-full sm:w-40">
           <DatePicker label="Từ ngày" placeholder="Từ ngày" value={filters.from} onChange={(from) => params.update({ from })} />
         </div>
-        <div className="w-40">
+        <div className="w-full sm:w-40">
           <DatePicker label="Đến ngày" placeholder="Đến ngày" value={filters.to} onChange={(to) => params.update({ to })} />
         </div>
         <ExportButton path={`/inventory/transactions/export${toQueryString(filters)}`} fileName="phieu-kho" />

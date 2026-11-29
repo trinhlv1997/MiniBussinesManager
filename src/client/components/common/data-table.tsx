@@ -15,7 +15,14 @@ export type Column<T> = {
   cell: (row: T) => ReactNode;
   sortKey?: string;
   className?: string;
+  /** Dùng làm tiêu đề thẻ trên điện thoại (mặc định: cột đầu tiên không bị ẩn). */
+  cardTitle?: boolean;
+  /** Không hiện trong dạng thẻ trên điện thoại (vd thông tin đã gộp vào cột đầu ở màn hẹp). */
+  cardHidden?: boolean;
 };
+
+/** Cột thao tác (nút ⋯, nút nhanh): không có tiêu đề hoặc key "actions"; dạng thẻ đặt ở góc phải. */
+const isActions = <T,>(column: Column<T>) => column.key === "actions" || column.header === "";
 
 type DataTableProps<T> = {
   columns: Column<T>[];
@@ -51,9 +58,53 @@ export function DataTable<T>({
     return <EmptyState icon={emptyIcon} title={emptyTitle} description={emptyDescription} />;
   }
 
+  // Dạng thẻ: tiêu đề = cột đầu tiên không bị ẩn; các cột hiện còn lại thành chi tiết.
+  const cardColumns = columns.filter((column) => !isActions(column) && !column.cardHidden);
+  const titleColumn = cardColumns.find((column) => column.cardTitle) ?? cardColumns[0];
+  const detailColumns = cardColumns.filter((column) => column !== titleColumn);
+  const actionsColumn = columns.find(isActions);
+
   return (
     <div className="overflow-hidden rounded-xl border bg-card">
-      <div className="overflow-x-auto">
+      {/*
+        Điện thoại (< 768px): mỗi dòng là một thẻ — cột đầu làm tiêu đề, các cột còn lại thành cặp
+        "nhãn: giá trị", nút thao tác ở góc phải. Từ 768px trở lên: bảng như thường.
+      */}
+      <div className="md:hidden">
+        {params && <MobileSort columns={columns} params={params} />}
+        <ul className="divide-y">
+          {isLoading || !rows
+            ? Array.from({ length: 4 }, (_, index) => (
+                <li key={index} className="space-y-2 p-3">
+                  <Skeleton className="h-5 w-2/3" />
+                  <Skeleton className="h-4 w-full" />
+                </li>
+              ))
+            : rows.map((row) => (
+                <li
+                  key={rowKey(row)}
+                  className={cn("p-3", onRowClick && "cursor-pointer active:bg-muted/60")}
+                  onClick={onRowClick ? () => onRowClick(row) : undefined}
+                >
+                  <div className="flex items-start gap-2">
+                    <div className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere] [&_*]:whitespace-normal">{titleColumn?.cell(row)}</div>
+                    {actionsColumn && <div className="-mt-1 -mr-1 shrink-0">{actionsColumn.cell(row)}</div>}
+                  </div>
+                  {detailColumns.length > 0 && (
+                    <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+                      {detailColumns.map((column) => (
+                        <div key={column.key} className="min-w-0">
+                          <dt className="text-xs text-muted-foreground">{column.header}</dt>
+                          <dd className="mt-0.5 [overflow-wrap:anywhere] [&_*]:whitespace-normal">{column.cell(row)}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                </li>
+              ))}
+        </ul>
+      </div>
+      <div className="hidden overflow-x-auto md:block">
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/50 hover:bg-muted/50">
@@ -96,6 +147,46 @@ export function DataTable<T>({
         </Table>
       </div>
       {pagination && params && <PaginationBar pagination={pagination} params={params} />}
+    </div>
+  );
+}
+
+/** Dạng thẻ không có tiêu đề cột để bấm sắp xếp: chọn cột và chiều sắp xếp ở đây. */
+function MobileSort<T>({ columns, params }: { columns: Column<T>[]; params: ReturnType<typeof useListParams> }) {
+  const sortable = columns.filter((column) => column.sortKey);
+  if (sortable.length === 0) return null;
+  const current = params.get("sort");
+  const ascending = params.get("dir") === "asc";
+  return (
+    <div className="flex items-center gap-2 border-b bg-muted/40 px-3 py-2 text-sm">
+      <label htmlFor="mobile-sort" className="text-muted-foreground">
+        Sắp xếp
+      </label>
+      <select
+        id="mobile-sort"
+        className="h-8 min-w-0 flex-1 rounded-md border bg-background px-2"
+        value={current}
+        onChange={(event) => params.update({ sort: event.target.value || undefined, dir: event.target.value ? params.get("dir") || "asc" : undefined })}
+      >
+        <option value="">Mặc định</option>
+        {sortable.map((column) => (
+          <option key={column.key} value={column.sortKey}>
+            {column.header}
+          </option>
+        ))}
+      </select>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="h-8"
+        disabled={!current}
+        aria-label={ascending ? "Đang tăng dần, bấm để giảm dần" : "Đang giảm dần, bấm để tăng dần"}
+        onClick={() => params.update({ dir: ascending ? "desc" : "asc" })}
+      >
+        {ascending ? <ArrowUp aria-hidden /> : <ArrowDown aria-hidden />}
+        {ascending ? "Tăng" : "Giảm"}
+      </Button>
     </div>
   );
 }

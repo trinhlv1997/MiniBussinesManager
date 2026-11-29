@@ -43,7 +43,8 @@ export function AppDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className={cn("max-h-[92dvh] overflow-y-auto", SIZES[size])}>
+      {/* grid-cols-1 = minmax(0, 1fr): nội dung dài (tên, danh sách) không kéo cột rộng hơn hộp thoại trên điện thoại. */}
+      <DialogContent className={cn("max-h-[92dvh] grid-cols-1 overflow-y-auto", SIZES[size])}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription className={description ? undefined : "sr-only"}>

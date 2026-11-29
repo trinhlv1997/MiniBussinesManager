@@ -166,6 +166,28 @@ const SECTIONS: Section[] = [
     ),
   },
   {
+    id: "chien-luoc",
+    title: "Chiến lược",
+    module: "strategy",
+    body: (
+      <>
+        <p>Chiến lược kinh doanh của công ty, mỗi mảng một tab có màu và icon riêng (mặc định: Sale, Chăm sóc khách hàng, Đi thị trường / Đại lý, Marketing, Sản phẩm & nguồn hàng OEM). Mọi người xem được; chỉ Quản trị viên sửa.</p>
+        <Bullets>
+          <li><B>Mô tả chiến lược:</B> định hướng của mảng đó.</li>
+          <li><B>Quy trình:</B> bảng các bước làm việc, cột riêng cho <B>NPP / Đại lý / Khách lẻ</B> (vd tab Sale có sẵn quy trình tìm kiếm khách hàng 6 bước: liên hệ → phân loại → gửi mẫu → lấy đánh giá → liên hệ lại → ký hợp đồng). Bước giống nhau cho mọi loại khách hiện "Áp dụng chung"; bước tùy chọn có nhãn "Tùy chọn". Quản trị thêm, sửa, đổi thứ tự (Lên trên / Xuống dưới) và xoá bước.</li>
+          <li><B>Mục tiêu & KPI:</B> chỉ tiêu, kết quả đã đạt và đơn vị (vd 500 triệu, 30 đại lý, 20%), kèm thanh tiến độ. Nhận số thập phân như 12,5.</li>
+          <li><B>Kế hoạch hành động:</B> việc cần làm, người phụ trách, hạn; tích ô để đánh dấu xong. Việc quá hạn hiện chữ đỏ.</li>
+        </Bullets>
+        <H3>Quản trị: quản lý tab</H3>
+        <Steps>
+          <li>Bấm <B>Quản lý tab</B>: kéo biểu tượng ⋮⋮ để sắp xếp (lưu ngay), bấm con mắt để <B>ẩn / hiện</B>, bút chì để <B>đổi tên, màu, icon</B>, thùng rác để <B>xoá</B>.</li>
+          <li><B>Thêm tab</B> mới ở cuối cửa sổ (tối đa 20 tab).</li>
+        </Steps>
+        <Note tone="warn">Xoá tab xoá luôn mục tiêu và kế hoạch của tab. Nếu chỉ tạm ngưng, hãy ẩn tab: nhân viên không thấy nhưng nội dung vẫn còn.</Note>
+      </>
+    ),
+  },
+  {
     id: "nhan-vien",
     title: "Nhân viên",
     module: "employees",
@@ -215,6 +237,33 @@ const SECTIONS: Section[] = [
           <li>Nhân viên tạo khách mới thì khách tự được giao cho chính họ; chỉ quản trị viên phân công lại được.</li>
         </Bullets>
         <Note>Chỉ Quản lý và Quản trị viên được thêm khách VIP, nâng khách lên VIP hoặc đổi hạng của khách VIP.</Note>
+      </>
+    ),
+  },
+  {
+    id: "khach-tiem-nang",
+    title: "Khách tiềm năng (từ quảng cáo)",
+    module: "leads",
+    body: (
+      <>
+        <p>Nơi gom khách lấy được từ quảng cáo (Facebook, Zalo, TikTok…) để chăm sóc trước khi thành khách hàng chính thức.</p>
+        <H3>Thêm khách</H3>
+        <Steps>
+          <li>Vào <B>Khách tiềm năng</B> → <B>Thêm khách</B>: nhập tên, <B>số điện thoại</B> (bắt buộc), địa chỉ, ghi chú.</li>
+          <li>Chọn <B>Loại</B> (NPP / Đại lý / Khách lẻ), <B>mức độ tiềm năng</B> (Cao / Trung bình / Thấp) và <B>nguồn</B> quảng cáo nếu biết.</li>
+          <li><B>Ngày bắt đầu chăm sóc</B>: để trống khi chưa liên hệ được khách, khách ở trạng thái <B>Chưa liên hệ</B>. Khi gọi được, bấm <B>Bắt đầu chăm sóc</B> (lấy ngày hôm nay) hoặc điền ngày, khách chuyển sang <B>Đang chăm sóc</B>.</li>
+          <li><B>PIC</B>: Quản lý, Quản trị chọn nhân viên chăm sóc; Nhân viên tự nhập thì khách tự giao cho chính mình.</li>
+        </Steps>
+        <Note>Số điện thoại đã có trong khách tiềm năng hoặc đã là khách hàng sẽ bị báo trùng, kèm tên và người đang phụ trách, để hai người không cùng gọi một khách.</Note>
+        <H3>Khi khách đồng ý mua: Thêm vào danh sách</H3>
+        <Steps>
+          <li>Mở khách → <B>Thêm vào danh sách</B> (hoặc nút "Thêm vào DS" trên dòng), chọn Cá nhân / Doanh nghiệp.</li>
+          <li>Hệ thống tạo khách hàng mới ở mục <B>Khách hàng</B>: giữ hạng (giá bán theo NPP / Đại lý / Khách lẻ), nhân viên chăm sóc = PIC, chuyển ghi chú sang. Hồ sơ tiềm năng chuyển "Đã thành khách" và giữ lại làm lịch sử.</li>
+        </Steps>
+        <Note>Khách loại NPP chỉ Quản lý hoặc Quản trị viên được thêm vào danh sách.</Note>
+        <H3>Khi không chốt được</H3>
+        <p>Bấm <B>Không thành công</B> và ghi lý do (chê giá, đã mua bên khác…). Có thể <B>Mở lại</B> để chăm sóc tiếp. Thẻ phía trên cho biết số khách chưa liên hệ, đang chăm sóc, đã thành khách, không thành công và <B>tỷ lệ chuyển đổi</B>.</p>
+        <Note>Nhân viên chỉ thấy khách mình phụ trách hoặc tự nhập. Chỉ Quản lý và Quản trị được xoá khách tiềm năng.</Note>
       </>
     ),
   },

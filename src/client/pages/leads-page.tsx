@@ -1,0 +1,248 @@
+import { useQuery } from "@tanstack/react-query";
+import { CheckCircle2, Megaphone, PhoneCall, Plus } from "lucide-react";
+import { formatDate, formatNumber } from "@shared/format";
+import { LEAD_POTENTIAL_LABELS, LEAD_SOURCE_LABELS, LEAD_STATUS_LABELS, LEAD_TIER_LABELS, type LeadStatus } from "@shared/leads";
+import { managesAllLeads } from "@shared/permissions";
+import type { Lead, LeadSummary } from "@shared/types";
+import { DataTable, type Column } from "@/components/common/data-table";
+import { DatePicker } from "@/components/common/date-picker";
+import { ConfirmDialog } from "@/components/common/dialogs";
+import { ExportButton, FilterSelect, RowActions, SearchInput, Toolbar, optionsFrom } from "@/components/common/list-controls";
+import { PageHeader } from "@/components/common/page-header";
+import { StatusBadge } from "@/components/common/status";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { useSession } from "@/features/auth/use-auth";
+import { LEADS, LeadDetailDialog, LeadFormDialog, LeadStatusBadge, PotentialBadge, usePicOptions, useStartCare } from "@/features/leads/lead-dialogs";
+import { useEntityDialog } from "@/hooks/use-entity-dialog";
+import { useListParams } from "@/hooks/use-list-params";
+import { apiRequest } from "@/lib/api";
+import { toQueryString, useDeleteResource, useResourceList } from "@/lib/resource";
+import { cn } from "@/lib/utils";
+
+/** Thẻ số lượng theo trạng thái (bấm để lọc) và tỷ lệ chuyển đổi = đã thành khách / (đã thành khách + không thành công). */
+function SummaryCards({ active, onPick }: { active: string; onPick: (status: LeadStatus | "") => void }) {
+  const summary = useQuery({ queryKey: [LEADS.key, "summary"], queryFn: () => apiRequest<LeadSummary>(`${LEADS.path}/summary`) });
+  const s = summary.data;
+  const closed = s ? s.converted + s.lost : 0;
+  const rate = s && closed > 0 ? Math.round((s.converted / closed) * 100) : null;
+  const card = (status: LeadStatus, tone: string) => (
+    <button
+      key={status}
+      type="button"
+      onClick={() => onPick(active === status ? "" : status)}
+      className={cn("rounded-xl border bg-card p-3 text-left transition-colors hover:bg-muted/50", active === status && "ring-2 ring-primary/50", tone)}
+    >
+      <p className="text-xs text-muted-foreground">{LEAD_STATUS_LABELS[status]}</p>
+      <p className="text-xl font-semibold tabular-nums">{s ? formatNumber(s[status]) : "…"}</p>
+    </button>
+  );
+  return (
+    <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      {card("new", "")}
+      {card("caring", "")}
+      {card("converted", "")}
+      {card("lost", "")}
+      <Card className="gap-0 p-3">
+        <p className="text-xs text-muted-foreground">Tỷ lệ chuyển đổi</p>
+        <p className="text-xl font-semibold tabular-nums">{rate === null ? "—" : `${rate}%`}</p>
+      </Card>
+    </div>
+  );
+}
+
+export default function LeadsPage() {
+  const { data: me } = useSession();
+  const manages = me ? managesAllLeads(me.role) : false;
+  const params = useListParams();
+  const dialog = useEntityDialog<Lead>();
+  const list = useResourceList<Lead>(LEADS.key, LEADS.path, params.values);
+  const remove = useDeleteResource(LEADS.key, LEADS.path);
+  const pics = usePicOptions(manages);
+  const start = useStartCare();
+  const filters = {
+    search: params.get("search"),
+    status: params.get("status"),
+    potential: params.get("potential"),
+    tier: params.get("tier"),
+    source: params.get("source"),
+    picEmployeeId: params.get("picEmployeeId"),
+    from: params.get("from"),
+    to: params.get("to"),
+  };
+
+  /**
+   * Bố cục bảng theo độ rộng màn hình, để không phải cuộn ngang:
+   * - Khách: tên + địa chỉ; thông tin không đủ chỗ thành cột riêng thì hiện thu nhỏ ngay dưới tên
+   *   (SĐT dưới lg, PIC và ghi chú dưới xl, trạng thái trên điện thoại).
+   * - Phân loại: Loại (NPP / Đại lý / Khách lẻ) và mức tiềm năng xếp chồng; Bắt đầu CS kèm nguồn.
+   * - Ghi chú: cột riêng từ xl (≥ 1280px), tối đa 2 dòng, rê chuột xem đầy đủ.
+   */
+  const columns: Column<Lead>[] = [
+    {
+      key: "name",
+      header: "Khách",
+      sortKey: "name",
+      className: "min-w-40 max-w-64",
+      cell: (row) => (
+        <div className="whitespace-normal">
+          <p className="font-medium">{row.name}</p>
+          <p className="text-xs text-muted-foreground">
+            <span className="tabular-nums lg:hidden">{row.phone}</span>
+            {row.address && <span className="lg:hidden"> · </span>}
+            {row.address}
+          </p>
+          <p className="text-xs text-muted-foreground xl:hidden">PIC: {row.picEmployeeName ?? "chưa giao"}</p>
+          {row.note && (
+            <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground italic xl:hidden" title={row.note}>
+              {row.note}
+            </p>
+          )}
+          {/* Điện thoại: cột Trạng thái bị ẩn nên hiện ngay dưới tên. */}
+          <div className="mt-1 sm:hidden">
+            <LeadStatusBadge status={row.status} />
+          </div>
+        </div>
+      ),
+    },
+    { key: "phone", cardHidden: true, header: "Số điện thoại", className: "hidden lg:table-cell whitespace-nowrap tabular-nums", cell: (row) => row.phone },
+    {
+      key: "potential",
+      header: "Phân loại",
+      sortKey: "potential",
+      cell: (row) => (
+        <div className="flex flex-col items-start gap-1">
+          <span className="hidden sm:inline">
+            <StatusBadge tone="info">{LEAD_TIER_LABELS[row.tier]}</StatusBadge>
+          </span>
+          <PotentialBadge potential={row.potential} />
+        </div>
+      ),
+    },
+    {
+      key: "pic", cardHidden: true,
+      header: "PIC",
+      className: "hidden xl:table-cell whitespace-normal min-w-28",
+      cell: (row) => row.picEmployeeName ?? <span className="text-muted-foreground">Chưa giao</span>,
+    },
+    {
+      key: "startDate",
+      header: "Bắt đầu CS",
+      sortKey: "startDate",
+      className: "hidden lg:table-cell whitespace-nowrap",
+      cell: (row) => (
+        <div>
+          {row.startDate ? (
+            <p className="tabular-nums">{formatDate(row.startDate)}</p>
+          ) : (
+            <p className="text-amber-700 dark:text-amber-400">Chưa liên hệ</p>
+          )}
+          {row.source && <p className="text-xs text-muted-foreground">{LEAD_SOURCE_LABELS[row.source]}</p>}
+        </div>
+      ),
+    },
+    {
+      key: "note", cardHidden: true,
+      header: "Ghi chú",
+      className: "hidden xl:table-cell w-full min-w-40 max-w-80",
+      cell: (row) =>
+        row.note ? (
+          <p className="line-clamp-2 text-sm whitespace-normal text-muted-foreground [overflow-wrap:anywhere]" title={row.note}>
+            {row.note}
+          </p>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
+    },
+    { key: "status", cardHidden: true, header: "Trạng thái", className: "hidden sm:table-cell", cell: (row) => <LeadStatusBadge status={row.status} /> },
+    {
+      key: "actions",
+      header: "",
+      className: "w-px whitespace-nowrap",
+      cell: (row) => (
+        <div className="flex items-center justify-end gap-1" onClick={(event) => event.stopPropagation()}>
+          {row.status === "new" && (
+            <Button size="sm" variant="outline" className="hidden sm:inline-flex" title="Bắt đầu chăm sóc (ngày hôm nay)" disabled={start.isPending} onClick={() => start.mutate(row)}>
+              <PhoneCall aria-hidden />
+              <span className="hidden 2xl:inline">Bắt đầu CS</span>
+            </Button>
+          )}
+          {row.status === "caring" && (
+            <Button size="sm" variant="outline" className="hidden sm:inline-flex" title="Thêm vào danh sách khách hàng" onClick={() => dialog.view(row)}>
+              <CheckCircle2 aria-hidden />
+              <span className="hidden 2xl:inline">Thêm vào DS</span>
+            </Button>
+          )}
+          <RowActions
+            label={row.name}
+            onView={() => dialog.view(row)}
+            onEdit={row.status !== "converted" ? () => dialog.edit(row) : undefined}
+            onDelete={manages ? () => dialog.remove(row) : undefined}
+          />
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <>
+      <PageHeader
+        title="Khách tiềm năng"
+        description="Khách lấy được từ quảng cáo. Chăm sóc và bấm “Thêm vào danh sách” khi khách đồng ý mua."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <ExportButton path={`${LEADS.path}/export${toQueryString(filters)}`} fileName="khach-tiem-nang" />
+            <Button onClick={dialog.create}>
+              <Plus aria-hidden />
+              Thêm khách
+            </Button>
+          </div>
+        }
+      />
+      <SummaryCards active={filters.status} onPick={(status) => params.update({ status })} />
+      <Toolbar>
+        <SearchInput value={filters.search} onChange={(search) => params.update({ search })} placeholder="Tìm tên, số điện thoại, ghi chú" />
+        <FilterSelect label="Trạng thái" allLabel="Mọi trạng thái" value={filters.status} options={optionsFrom(LEAD_STATUS_LABELS)} onChange={(status) => params.update({ status })} />
+        <FilterSelect label="Tiềm năng" allLabel="Mọi mức tiềm năng" value={filters.potential} options={optionsFrom(LEAD_POTENTIAL_LABELS)} onChange={(potential) => params.update({ potential })} />
+        <FilterSelect label="Loại khách" allLabel="Mọi loại khách" value={filters.tier} options={optionsFrom(LEAD_TIER_LABELS)} onChange={(tier) => params.update({ tier })} />
+        <FilterSelect label="Nguồn" allLabel="Mọi nguồn" value={filters.source} options={optionsFrom(LEAD_SOURCE_LABELS)} onChange={(source) => params.update({ source })} />
+        {manages && (
+          <FilterSelect label="PIC" allLabel="Mọi PIC" value={filters.picEmployeeId} options={pics} onChange={(picEmployeeId) => params.update({ picEmployeeId })} />
+        )}
+        <div className="w-full sm:w-40">
+          <DatePicker label="Bắt đầu từ ngày" placeholder="Bắt đầu từ ngày" value={filters.from} onChange={(from) => params.update({ from })} />
+        </div>
+        <div className="w-full sm:w-40">
+          <DatePicker label="Đến ngày" placeholder="Đến ngày" value={filters.to} onChange={(to) => params.update({ to })} />
+        </div>
+      </Toolbar>
+      <DataTable
+        columns={columns}
+        rows={list.data?.items}
+        rowKey={(row) => row.id}
+        pagination={list.data?.pagination}
+        params={params}
+        isLoading={list.isPending}
+        error={list.error}
+        onRetry={() => list.refetch()}
+        onRowClick={dialog.view}
+        emptyIcon={Megaphone}
+        emptyTitle="Chưa có khách tiềm năng phù hợp"
+      />
+
+      {dialog.mode === "create" && <LeadFormDialog onClose={dialog.close} />}
+      {dialog.mode === "edit" && <LeadFormDialog lead={dialog.row} onClose={dialog.close} />}
+      {dialog.mode === "view" && dialog.row && <LeadDetailDialog id={dialog.row.id} onEdit={dialog.edit} onClose={dialog.close} />}
+      {dialog.mode === "delete" && dialog.row && (
+        <ConfirmDialog
+          open
+          title="Xoá khách tiềm năng?"
+          description={`${dialog.row.name} sẽ bị xoá khỏi danh sách tiềm năng.`}
+          successMessage="Đã xoá khách tiềm năng"
+          onConfirm={() => remove.mutateAsync(dialog.row!.id)}
+          onClose={dialog.close}
+        />
+      )}
+    </>
+  );
+}

@@ -1,5 +1,5 @@
-import { Eye, FileSpreadsheet, MoreHorizontal, Pencil, Search, Trash2 } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { Eye, FileSpreadsheet, ListFilter, MoreHorizontal, Pencil, Search, Trash2 } from "lucide-react";
+import { Children, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,8 +14,27 @@ import { downloadExcel } from "@/lib/download";
 
 const ALL = "__all__";
 
+/**
+ * Thanh tìm kiếm + bộ lọc. Trên điện thoại, nếu có từ 3 thành phần trở lên thì chỉ hiện thành phần đầu
+ * (thường là ô tìm kiếm) và nút "Bộ lọc" mở các bộ lọc còn lại, để danh sách hiện ngay màn hình đầu.
+ */
 export function Toolbar({ children }: { children: ReactNode }) {
-  return <div className="mb-4 flex flex-wrap items-center gap-2">{children}</div>;
+  const [open, setOpen] = useState(false);
+  const items = Children.toArray(children);
+  if (items.length <= 2) return <div className="mb-4 flex flex-wrap items-center gap-2">{items}</div>;
+  const [first, ...rest] = items;
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="flex w-full items-center gap-2 sm:contents">
+        <div className="min-w-0 flex-1 sm:contents">{first}</div>
+        <Button type="button" variant="outline" className="sm:hidden" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+          <ListFilter aria-hidden />
+          Bộ lọc
+        </Button>
+      </div>
+      <div className={`${open ? "flex" : "hidden"} w-full flex-col gap-2 sm:contents`}>{rest}</div>
+    </div>
+  );
 }
 
 export function SearchInput({

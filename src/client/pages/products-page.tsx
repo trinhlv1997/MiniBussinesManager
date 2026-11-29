@@ -45,10 +45,11 @@ export default function ProductsPage() {
   const remove = useDeleteResource(PRODUCTS.key, PRODUCTS.path, ["inventory", CATEGORIES.key]);
 
   const allColumns: Column<Product>[] = [
-    { key: "sku", header: "Mã SKU", sortKey: "sku", className: "hidden sm:table-cell", cell: (row) => <span className="font-medium">{row.sku}</span> },
+    { key: "sku", header: "Mã SKU", sortKey: "sku", className: "hidden sm:table-cell", cardHidden: true, cell: (row) => <span className="font-medium">{row.sku}</span> },
     {
       key: "name",
       header: "Sản phẩm",
+      className: "min-w-40 whitespace-normal",
       sortKey: "name",
       cell: (row) => (
         <div className="min-w-28">
@@ -64,7 +65,7 @@ export default function ProductsPage() {
     {
       key: "warranty",
       header: "Bảo hành",
-      className: "hidden whitespace-nowrap xl:table-cell",
+      className: "hidden whitespace-nowrap 2xl:table-cell",
       cell: (row) => (row.warrantyMonths > 0 ? `${row.warrantyMonths} tháng` : "—"),
     },
     {
@@ -104,7 +105,7 @@ export default function ProductsPage() {
         </div>
       ),
     },
-    { key: "stock", header: "Tình trạng", className: "hidden sm:table-cell", cell: (row) => <StockBadge status={row.stockStatus} /> },
+    { key: "stock", header: "Tình trạng", className: "hidden sm:table-cell", cardHidden: true, cell: (row) => <StockBadge status={row.stockStatus} /> },
     {
       key: "status",
       header: "Trạng thái",

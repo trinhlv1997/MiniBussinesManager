@@ -4,12 +4,15 @@ import {
   check,
   index,
   integer,
+  real,
   sqliteTable,
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 import { ROLES } from "../shared/permissions";
 import { TASK_PRIORITIES, TASK_STATUSES } from "../shared/tasks";
+import { LEAD_POTENTIALS, LEAD_SOURCES, LEAD_STATUSES } from "../shared/leads";
+import { STRATEGY_COLORS, STRATEGY_ICONS } from "../shared/strategy";
 
 /**
  * Conventions
@@ -426,4 +429,129 @@ export const taskHistory = sqliteTable(
     createdAt: text("created_at").notNull().default(nowUtc),
   },
   (t) => [index("task_history_task_idx").on(t.taskId, t.id)],
+);
+
+/**
+ * Khách tiềm năng từ quảng cáo. Khi chốt được, "Thêm vào danh sách" tạo khách hàng chính thức
+ * (customer_id) và hồ sơ này giữ lại làm lịch sử, không sửa được nữa.
+ */
+export const leads = sqliteTable(
+  "leads",
+  {
+    id: integer("id").primaryKey(),
+    name: text("name").notNull(),
+    /** Đã chuẩn hoá (bỏ khoảng trắng, dấu chấm…) giống số điện thoại khách hàng, để so trùng. */
+    phone: text("phone").notNull(),
+    address: text("address"),
+    note: text("note"),
+    picEmployeeId: integer("pic_employee_id").references(() => employees.id, { onDelete: "set null" }),
+    potential: text("potential", { enum: LEAD_POTENTIALS }).notNull().default("medium"),
+    /** Ngày bắt đầu chăm sóc, `YYYY-MM-DD` theo giờ Việt Nam; NULL = chưa liên hệ (status "new"). */
+    startDate: text("start_date"),
+    tier: text("tier", { enum: ["basic", "normal", "vip"] }).notNull().default("normal"),
+    source: text("source", { enum: LEAD_SOURCES }),
+    status: text("status", { enum: LEAD_STATUSES }).notNull().default("new"),
+    lostReason: text("lost_reason"),
+    customerId: integer("customer_id").references(() => customers.id, { onDelete: "set null" }),
+    convertedAt: text("converted_at"),
+    convertedBy: userRef("converted_by"),
+    searchText: text("search_text").notNull().default(""),
+    ...authorship,
+    ...timestamps,
+    ...softDelete,
+  },
+  (t) => [
+    index("leads_status_idx").on(t.status, t.startDate),
+    index("leads_pic_idx").on(t.picEmployeeId),
+    index("leads_phone_idx").on(t.phone),
+    check("leads_potential_check", sql`${t.potential} IN ('high', 'medium', 'low')`),
+    check("leads_tier_check", sql`${t.tier} IN ('basic', 'normal', 'vip')`),
+    check("leads_status_check", sql`${t.status} IN ('new', 'caring', 'converted', 'lost')`),
+    check(
+      "leads_source_check",
+      sql`${t.source} IS NULL OR ${t.source} IN ('facebook', 'zalo', 'tiktok', 'google', 'website', 'referral', 'other')`,
+    ),
+  ],
+);
+
+/** Tab chiến lược kinh doanh (Sale, CSKH, Đi thị trường…). Xoá tab thì xoá theo mục tiêu và kế hoạch của tab. */
+export const strategies = sqliteTable(
+  "strategies",
+  {
+    id: integer("id").primaryKey(),
+    name: text("name").notNull(),
+    color: text("color", { enum: STRATEGY_COLORS }).notNull().default("blue"),
+    icon: text("icon", { enum: STRATEGY_ICONS }).notNull().default("target"),
+    description: text("description"),
+    /** Tab ẩn chỉ Quản trị thấy (để soạn trước hoặc tạm ngưng). */
+    hidden: integer("hidden", { mode: "boolean" }).notNull().default(false),
+    sortOrder: integer("sort_order").notNull().default(0),
+    ...authorship,
+    ...timestamps,
+  },
+  (t) => [index("strategies_order_idx").on(t.sortOrder, t.id)],
+);
+
+/** Mục tiêu / KPI của một chiến lược: chỉ tiêu và kết quả hiện tại (số thực, vd 2,5 tỷ hoặc 30%). */
+export const strategyGoals = sqliteTable(
+  "strategy_goals",
+  {
+    id: integer("id").primaryKey(),
+    strategyId: integer("strategy_id")
+      .notNull()
+      .references(() => strategies.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    unit: text("unit"),
+    target: real("target").notNull(),
+    current: real("current").notNull().default(0),
+    sortOrder: integer("sort_order").notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [index("strategy_goals_strategy_idx").on(t.strategyId, t.sortOrder)],
+);
+
+/** Kế hoạch hành động của một chiến lược: việc, người phụ trách, hạn, đã xong. */
+export const strategyActions = sqliteTable(
+  "strategy_actions",
+  {
+    id: integer("id").primaryKey(),
+    strategyId: integer("strategy_id")
+      .notNull()
+      .references(() => strategies.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    ownerEmployeeId: integer("owner_employee_id").references(() => employees.id, { onDelete: "set null" }),
+    dueDate: text("due_date"),
+    done: integer("done", { mode: "boolean" }).notNull().default(false),
+    sortOrder: integer("sort_order").notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [index("strategy_actions_strategy_idx").on(t.strategyId, t.sortOrder)],
+);
+
+/**
+ * Bảng quy trình của một chiến lược (vd: quy trình tìm kiếm khách hàng trong tab Sale).
+ * Mỗi dòng là một bước; ghi chú riêng cho từng loại khách NPP / Đại lý / Khách lẻ (để trống = áp dụng chung).
+ */
+export const strategySteps = sqliteTable(
+  "strategy_steps",
+  {
+    id: integer("id").primaryKey(),
+    strategyId: integer("strategy_id")
+      .notNull()
+      .references(() => strategies.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    /** Việc cần làm (áp dụng cho mọi loại khách). */
+    description: text("description"),
+    /** Thời hạn / thời điểm thực hiện, vd "Trong 24 giờ", "Sau 2 ngày giao mẫu". */
+    timing: text("timing"),
+    /** Kết quả cần có để coi là xong bước. */
+    output: text("output"),
+    nppNote: text("npp_note"),
+    dealerNote: text("dealer_note"),
+    retailNote: text("retail_note"),
+    optional: integer("optional", { mode: "boolean" }).notNull().default(false),
+    sortOrder: integer("sort_order").notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [index("strategy_steps_strategy_idx").on(t.strategyId, t.sortOrder)],
 );

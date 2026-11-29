@@ -14,10 +14,10 @@ import { toQueryString, useResourceList } from "@/lib/resource";
 
 const columns: Column<AuditEntry>[] = [
   { key: "time", header: "Thời gian", className: "whitespace-nowrap tabular-nums", cell: (row) => formatDateTime(row.createdAt) },
-  { key: "actor", header: "Người thực hiện", cell: (row) => row.actorName ?? "—" },
-  { key: "action", header: "Thao tác", cell: (row) => auditActionLabel(row.action) },
+  { key: "actor", header: "Người thực hiện", className: "whitespace-normal", cell: (row) => row.actorName ?? "—" },
+  { key: "action", header: "Thao tác", className: "min-w-32 whitespace-normal", cell: (row) => auditActionLabel(row.action) },
   { key: "entity", header: "Đối tượng", className: "hidden md:table-cell", cell: (row) => auditEntityLabel(row.entityType) },
-  { key: "code", header: "Mã", className: "hidden sm:table-cell font-medium", cell: (row) => row.entityCode ?? row.entityId ?? "—" },
+  { key: "code", header: "Mã", className: "hidden sm:table-cell min-w-32 max-w-72 font-medium whitespace-normal [overflow-wrap:anywhere]", cell: (row) => row.entityCode ?? row.entityId ?? "—" },
 ];
 
 export default function AuditPage() {
@@ -57,10 +57,10 @@ export default function AuditPage() {
           options={optionsFrom(AUDIT_ENTITY_LABELS)}
           onChange={(entityType) => params.update({ entityType })}
         />
-        <div className="w-40">
+        <div className="w-full sm:w-40">
           <DatePicker label="Từ ngày" placeholder="Từ ngày" value={filters.from} onChange={(from) => params.update({ from })} />
         </div>
-        <div className="w-40">
+        <div className="w-full sm:w-40">
           <DatePicker label="Đến ngày" placeholder="Đến ngày" value={filters.to} onChange={(to) => params.update({ to })} />
         </div>
       </Toolbar>

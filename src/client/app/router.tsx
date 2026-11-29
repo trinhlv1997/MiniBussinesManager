@@ -21,6 +21,8 @@ const UsersPage = lazy(() => import("@/pages/users-page"));
 const AuditPage = lazy(() => import("@/pages/audit-page"));
 const GuidePage = lazy(() => import("@/pages/guide-page"));
 const TasksPage = lazy(() => import("@/pages/tasks-page"));
+const LeadsPage = lazy(() => import("@/pages/leads-page"));
+const StrategyPage = lazy(() => import("@/pages/strategy-page"));
 const TeamsPage = lazy(() => import("@/pages/teams-page"));
 
 /** Trang không thuộc quyền của vai trò thì chuyển về trang đầu tiên được phép (server vẫn tự chặn API). */
@@ -61,6 +63,8 @@ export const router = createBrowserRouter([
       { path: "/nhom", element: <Guard module="teams"><TeamsPage /></Guard> },
       { path: "/nhan-vien", element: <Guard module="employees"><EmployeesPage /></Guard> },
       { path: "/khach-hang", element: <Guard module="customers"><CustomersPage /></Guard> },
+      { path: "/chien-luoc", element: <Guard module="strategy"><StrategyPage /></Guard> },
+      { path: "/khach-tiem-nang", element: <Guard module="leads"><LeadsPage /></Guard> },
       { path: "/san-pham", element: <Guard module="products"><ProductsPage /></Guard> },
       { path: "/kho", element: <Guard module="inventory"><InventoryPage /></Guard> },
       { path: "/bao-cao", element: <Guard module="reports"><ReportsPage /></Guard> },
