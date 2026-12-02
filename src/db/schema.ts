@@ -30,8 +30,6 @@ const timestamps = {
     .$onUpdateFn(() => new Date().toISOString()),
 };
 
-const softDelete = { deletedAt: text("deleted_at") };
-
 /**
  * Who created / last changed a row (user ids). NULL for rows created before multi-user accounts
  * when the audit log had no match. Users are never deleted, only deactivated, so names stay available.
@@ -120,11 +118,10 @@ export const employees = sqliteTable(
     searchText: text("search_text").notNull().default(""),
     ...authorship,
     ...timestamps,
-    ...softDelete,
   },
   (t) => [
-    uniqueIndex("employees_code_unique").on(t.code).where(sql`${t.deletedAt} IS NULL`),
-    index("employees_status_idx").on(t.status, t.deletedAt),
+    uniqueIndex("employees_code_unique").on(t.code),
+    index("employees_status_idx").on(t.status),
     index("employees_name_idx").on(t.fullName),
     check("employees_status_check", sql`${t.status} IN ('active', 'on_leave', 'resigned')`),
     check("employees_base_salary_check", sql`${t.baseSalary} IS NULL OR ${t.baseSalary} >= 0`),
@@ -152,13 +149,12 @@ export const customers = sqliteTable(
     searchText: text("search_text").notNull().default(""),
     ...authorship,
     ...timestamps,
-    ...softDelete,
   },
   (t) => [
     index("customers_created_by_idx").on(t.createdBy),
-    uniqueIndex("customers_code_unique").on(t.code).where(sql`${t.deletedAt} IS NULL`),
-    index("customers_type_idx").on(t.type, t.deletedAt),
-    index("customers_tier_idx").on(t.tier, t.deletedAt),
+    uniqueIndex("customers_code_unique").on(t.code),
+    index("customers_type_idx").on(t.type),
+    index("customers_tier_idx").on(t.tier),
     index("customers_care_employee_idx").on(t.careEmployeeId),
     index("customers_created_idx").on(t.createdAt),
     index("customers_name_idx").on(t.name),
@@ -220,12 +216,11 @@ export const products = sqliteTable(
     searchText: text("search_text").notNull().default(""),
     ...authorship,
     ...timestamps,
-    ...softDelete,
   },
   (t) => [
-    uniqueIndex("products_sku_unique").on(t.sku).where(sql`${t.deletedAt} IS NULL`),
-    index("products_category_idx").on(t.categoryId, t.deletedAt),
-    index("products_status_idx").on(t.status, t.deletedAt),
+    uniqueIndex("products_sku_unique").on(t.sku),
+    index("products_category_idx").on(t.categoryId),
+    index("products_status_idx").on(t.status),
     index("products_name_idx").on(t.name),
     check("products_cost_price_check", sql`${t.costPrice} >= 0`),
     check("products_sale_price_check", sql`${t.salePrice} >= 0`),
@@ -458,7 +453,6 @@ export const leads = sqliteTable(
     searchText: text("search_text").notNull().default(""),
     ...authorship,
     ...timestamps,
-    ...softDelete,
   },
   (t) => [
     index("leads_status_idx").on(t.status, t.startDate),

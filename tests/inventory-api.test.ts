@@ -165,7 +165,7 @@ describe("export recipients", () => {
     expect((await post("/api/inventory/export", exportBody({ customerId: CUSTOMER }))).status).toBe(422);
   });
 
-  it("keeps showing a deleted customer and finds documents by recipient name", async () => {
+  it("finds documents by recipient name and refuses to delete a recipient", async () => {
     const created = await dataOf<{ id: number }>(
       await post("/api/customers", { name: "Công ty Điện Hoàng Gia", type: "business" }),
     );
@@ -174,9 +174,16 @@ describe("export recipients", () => {
     );
     const found = await read<{ items: { id: number }[] }>("/api/inventory/transactions?search=dien%20hoang%20gia");
     expect(found.items.map((row) => row.id)).toEqual([doc.id]);
-    await api(`/api/customers/${created.id}`, { method: "DELETE", cookie });
-    const after = await read<InventoryTransactionDetail>(`/api/inventory/transactions/${doc.id}`);
-    expect(after.recipientName).toBe("Công ty Điện Hoàng Gia");
+
+    const refusedCustomer = await api(`/api/customers/${created.id}`, { method: "DELETE", cookie });
+    expect(refusedCustomer.status).toBe(409);
+    expect((await read<InventoryTransactionDetail>(`/api/inventory/transactions/${doc.id}`)).recipientName).toBe(
+      "Công ty Điện Hoàng Gia",
+    );
+
+    await post("/api/inventory/export", exportBody({ employeeId: EMPLOYEE }));
+    expect((await api(`/api/employees/${EMPLOYEE}`, { method: "DELETE", cookie })).status).toBe(409);
+    expect(await env.DB.prepare("SELECT 1 FROM employees WHERE id = ?").bind(EMPLOYEE).first()).not.toBeNull();
   });
 
   it("enforces recipient rules in the database", async () => {
@@ -436,11 +443,11 @@ describe("dashboard", () => {
     expect(summary.recentTransactions).toHaveLength(3);
   });
 
-  it("excludes soft-deleted records and reversed documents", async () => {
+  it("excludes deleted records and reversed documents", async () => {
     const imported = await create("import", PEN, 4);
     await post(`/api/inventory/transactions/${imported.id}/reverse`, { reason: "Sai" });
-    await env.DB.prepare("UPDATE employees SET deleted_at = 'x' WHERE code = 'NV1'").run();
-    await env.DB.prepare("UPDATE products SET deleted_at = 'x' WHERE id = 2").run();
+    await env.DB.prepare("DELETE FROM employees WHERE code = 'NV1'").run();
+    await env.DB.prepare("DELETE FROM products WHERE id = 2").run();
     const summary = await read<DashboardSummary>(`/api/dashboard/summary?${range}`);
     expect(summary).toMatchObject({ employees: 1, products: 1, stockQuantity: 0, importTransactions: 0 });
   });

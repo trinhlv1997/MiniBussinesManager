@@ -136,7 +136,7 @@ ${remote ? "INSERT OR IGNORE INTO company_settings (id, company_name) VALUES (1,
     executeSql(`
 INSERT INTO admin_users (username, display_name, password_hash, role, user_role, employee_id)
 SELECT ${sqlText(DEMO_STAFF_USERNAME)}, full_name, ${sqlText(staffHash)}, 'employee', 'employee', id FROM employees
-WHERE code = 'NV0006' AND deleted_at IS NULL
+WHERE code = 'NV0006'
   AND NOT EXISTS (SELECT 1 FROM admin_users WHERE username = ${sqlText(DEMO_STAFF_USERNAME)} OR employee_id = employees.id);
 ${resetDemoAccountSql(DEMO_STAFF_USERNAME, staffHash, "employee")}`);
     console.log(`Tài khoản Nhân viên demo: ${DEMO_STAFF_USERNAME} / ${DEMO_STAFF_PASSWORD}`);
@@ -173,7 +173,7 @@ async function seedTaskDemo(pepper: string) {
     statements.push(`
 INSERT INTO admin_users (username, display_name, password_hash, role, user_role, employee_id)
 SELECT ${sqlText(username)}, full_name, ${sqlText(hash)}, 'employee', ${sqlText(role)}, id FROM employees
-WHERE code = ${sqlText(code)} AND deleted_at IS NULL
+WHERE code = ${sqlText(code)}
   AND NOT EXISTS (SELECT 1 FROM admin_users WHERE username = ${sqlText(username)} OR employee_id = employees.id);
 ${resetDemoAccountSql(username, hash, role)}`);
   }

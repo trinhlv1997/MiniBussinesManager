@@ -205,7 +205,7 @@ const SECTIONS: Section[] = [
           <li>Cửa sổ chi tiết có mục <B>Khách hàng phụ trách</B>: các khách nhân viên này đang chăm sóc.</li>
           <li>Nhân viên muốn đăng nhập hệ thống cần có tài khoản riêng, tạo ở mục <B>Người dùng</B>.</li>
         </Bullets>
-        <Note tone="warn">Xoá một nhân viên thì các khách hàng họ phụ trách trở về "Chưa phân công". Nếu nhân viên chỉ nghỉ việc, nên đổi trạng thái thay vì xoá.</Note>
+        <Note tone="warn">Xoá là xoá hẳn, không khôi phục được. Khách hàng và khách tiềm năng họ phụ trách trở về "Chưa phân công". Nhân viên đã nhận hàng trên phiếu xuất kho thì không xoá được; nếu nhân viên nghỉ việc, hãy đổi trạng thái thay vì xoá.</Note>
       </>
     ),
   },
@@ -284,7 +284,7 @@ const SECTIONS: Section[] = [
           <li>Đặt <B>Số lượng tồn tối thiểu</B>: khi tồn kho xuống bằng hoặc thấp hơn mức này, sản phẩm được báo "Sắp hết hàng".</li>
         </Steps>
         <Note>Số lượng tồn không sửa trực tiếp trên sản phẩm. Tồn kho chỉ thay đổi qua phiếu nhập, xuất hoặc điều chỉnh ở mục <B>Quản lý kho</B>.</Note>
-        <p>Sản phẩm không bán nữa: đổi trạng thái sang <B>Ngừng kinh doanh</B> để giữ lại lịch sử thay vì xoá.</p>
+        <p>Xoá sản phẩm là xoá hẳn, không khôi phục được. Sản phẩm đã có giao dịch kho thì không xoá được: đổi trạng thái sang <B>Ngừng kinh doanh</B> để giữ lại lịch sử.</p>
       </>
     ),
   },

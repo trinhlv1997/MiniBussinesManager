@@ -1,4 +1,4 @@
-import { aliasedTable, and, count, eq, exists, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { aliasedTable, and, count, eq, exists, gte, inArray, lte, sql } from "drizzle-orm";
 import { formatDate, vnToday } from "@shared/format";
 import { TRANSACTION_STATUS_LABELS, TRANSACTION_TYPE_LABELS, type CustomerTier, type TransactionType } from "@shared/labels";
 import { canSeeDistributorPrice, seesAllCustomers } from "@shared/permissions";
@@ -120,7 +120,7 @@ async function assertRecipientExists(db: Db, { customerId, employeeId }: Recipie
     const [row] = await db
       .select({ id: customers.id, tier: customers.tier })
       .from(customers)
-      .where(and(eq(customers.id, customerId), isNull(customers.deletedAt)))
+      .where(eq(customers.id, customerId))
       .limit(1);
     if (!row) throw recipientError("customerId", "Khách hàng không tồn tại hoặc đã bị xóa");
     // Nhân viên không bán giá phân phối (NPP) nên không xuất kho cho khách VIP.
@@ -132,7 +132,7 @@ async function assertRecipientExists(db: Db, { customerId, employeeId }: Recipie
     const [row] = await db
       .select({ id: employees.id })
       .from(employees)
-      .where(and(eq(employees.id, employeeId), isNull(employees.deletedAt)))
+      .where(eq(employees.id, employeeId))
       .limit(1);
     if (!row) throw recipientError("employeeId", "Nhân viên không tồn tại hoặc đã bị xóa");
   }
@@ -157,7 +157,7 @@ async function loadProducts(db: Db, productIds: number[]): Promise<Map<number, P
     })
     .from(products)
     .innerJoin(inventoryBalances, eq(inventoryBalances.productId, products.id))
-    .where(and(inArray(products.id, productIds), sql`${products.deletedAt} IS NULL`));
+    .where(inArray(products.id, productIds));
   return new Map(rows.map((row) => [row.id, row]));
 }
 

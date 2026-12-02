@@ -134,6 +134,13 @@
       "when": 1795947070177,
       "tag": "0018_strategy_default_processes",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1796220636910,
+      "tag": "0019_hard_delete",
+      "breakpoints": true
     }
   ]
 }

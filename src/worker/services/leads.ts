@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, getTableColumns, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, getTableColumns, gte, inArray, lte, ne, or, sql } from "drizzle-orm";
 import { formatDate, formatDateTime, vnToday } from "@shared/format";
 import { CUSTOMER_TIER_LABELS, type CustomerType } from "@shared/labels";
 import { LEAD_POTENTIAL_LABELS, LEAD_SOURCE_LABELS, LEAD_STATUS_LABELS, isLeadOpen, leadOpenStatus } from "@shared/leads";
@@ -18,14 +18,14 @@ const forbidden = (message: string) => new ApiError(403, "FORBIDDEN", message);
 
 /** Cột của bảng nối cần alias riêng (D1 gộp cột trùng tên). */
 const columns = {
-  ...omit(getTableColumns(leads), ["searchText", "deletedAt"]),
+  ...omit(getTableColumns(leads), ["searchText"]),
   picEmployeeCode: sql<string | null>`${employees.code}`.as("pic_employee_code"),
   picEmployeeName: sql<string | null>`${employees.fullName}`.as("pic_employee_name"),
   customerCode: sql<string | null>`${customers.code}`.as("customer_code"),
 };
-const picJoin = and(eq(employees.id, leads.picEmployeeId), isNull(employees.deletedAt));
-const customerJoin = and(eq(customers.id, leads.customerId), isNull(customers.deletedAt));
-const live = (id: number) => and(eq(leads.id, id), isNull(leads.deletedAt));
+const picJoin = eq(employees.id, leads.picEmployeeId);
+const customerJoin = eq(customers.id, leads.customerId);
+const live = (id: number) => eq(leads.id, id);
 
 const SORT_COLUMNS = {
   name: leads.name,
@@ -50,7 +50,6 @@ const baseQuery = (db: Db) =>
 
 export async function listLeads(db: Db, query: LeadListQuery, actor: Actor) {
   const where = and(
-    isNull(leads.deletedAt),
     visibleTo(actor),
     query.status ? eq(leads.status, query.status) : undefined,
     query.potential ? eq(leads.potential, query.potential) : undefined,
@@ -74,7 +73,7 @@ export async function leadSummary(db: Db, actor: Actor): Promise<LeadSummary> {
   const rows = await db
     .select({ status: leads.status, total: count() })
     .from(leads)
-    .where(and(isNull(leads.deletedAt), visibleTo(actor)))
+    .where(and(visibleTo(actor)))
     .groupBy(leads.status);
   const summary: LeadSummary = { new: 0, caring: 0, converted: 0, lost: 0 };
   for (const row of rows) summary[row.status] = row.total;
@@ -100,7 +99,7 @@ async function assertPic(db: Db, employeeId: number | null) {
   const [row] = await db
     .select({ id: employees.id })
     .from(employees)
-    .where(and(eq(employees.id, employeeId), isNull(employees.deletedAt)))
+    .where(eq(employees.id, employeeId))
     .limit(1);
   if (!row) throw invalid("picEmployeeId", "Nhân viên không tồn tại hoặc đã bị xóa");
 }
@@ -114,7 +113,7 @@ async function assertPhoneFree(db: Db, phone: string, exceptLeadId?: number) {
     .select({ name: leads.name, status: leads.status, pic: sql<string | null>`${employees.fullName}`.as("pic_name") })
     .from(leads)
     .leftJoin(employees, picJoin)
-    .where(and(eq(leads.phone, phone), isNull(leads.deletedAt), exceptLeadId ? ne(leads.id, exceptLeadId) : undefined))
+    .where(and(eq(leads.phone, phone), exceptLeadId ? ne(leads.id, exceptLeadId) : undefined))
     .limit(1);
   if (lead) {
     const who = lead.pic ? `, ${lead.pic} phụ trách` : "";
@@ -123,7 +122,7 @@ async function assertPhoneFree(db: Db, phone: string, exceptLeadId?: number) {
   const [customer] = await db
     .select({ code: customers.code, name: customers.name })
     .from(customers)
-    .where(and(eq(customers.phone, phone), isNull(customers.deletedAt)))
+    .where(eq(customers.phone, phone))
     .limit(1);
   if (customer) throw invalid("phone", `Số này đã là khách hàng ${customer.code} · ${customer.name}`);
 }
@@ -188,7 +187,7 @@ export async function deleteLead(db: Db, actor: Actor, id: number) {
   if (!managesAllLeads(actor.role)) throw forbidden("Chỉ Quản lý hoặc Quản trị viên được xoá khách tiềm năng");
   const existing = await findLead(db, id, actor);
   await runBatch(db, [
-    db.update(leads).set({ deletedAt: new Date().toISOString(), updatedBy: actor.id }).where(live(id)),
+    db.delete(leads).where(live(id)),
     auditQuery(db, actor.id, "lead.delete", "lead", String(id), { code: existing.name }),
   ]);
 }
@@ -209,7 +208,7 @@ export async function convertLead(db: Db, actor: Actor, id: number, type: Custom
   const [customer] = await db
     .select({ code: customers.code })
     .from(customers)
-    .where(and(eq(customers.phone, lead.phone), isNull(customers.deletedAt)))
+    .where(eq(customers.phone, lead.phone))
     .limit(1);
   if (customer) throw invalid("phone", `Số này đã là khách hàng ${customer.code}`);
 
@@ -277,7 +276,6 @@ export async function listPicOptions(db: Db) {
   return db
     .select({ id: employees.id, code: employees.code, fullName: employees.fullName, status: employees.status })
     .from(employees)
-    .where(isNull(employees.deletedAt))
     .orderBy(asc(employees.fullName));
 }
 

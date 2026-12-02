@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, getTableColumns, gt, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, getTableColumns, gt, lte, sql } from "drizzle-orm";
 import { PRODUCT_STATUS_LABELS, STOCK_STATUS_LABELS, stockStatusOf, warrantyLabel } from "@shared/labels";
 import { priceForTier } from "@shared/pricing";
 import { toSearchText } from "@shared/text";
@@ -29,12 +29,12 @@ import {
 import { ApiError } from "../lib/errors";
 
 const listColumns = {
-  ...omit(getTableColumns(products), ["searchText", "deletedAt", "image"]),
+  ...omit(getTableColumns(products), ["searchText", "image"]),
   // Aliased because D1 batches merge result columns that share a name.
   categoryName: sql<string>`${productCategories.name}`.as("category_name"),
   quantity: inventoryBalances.quantity,
 };
-const live = (id: number) => and(eq(products.id, id), isNull(products.deletedAt));
+const live = (id: number) => eq(products.id, id);
 
 const SORT_COLUMNS = {
   sku: products.sku,
@@ -78,7 +78,6 @@ function rethrow(error: unknown): never {
 
 export async function listProducts(db: Db, query: ProductListQuery) {
   const where = and(
-    isNull(products.deletedAt),
     query.categoryId ? eq(products.categoryId, query.categoryId) : undefined,
     query.status ? eq(products.status, query.status) : undefined,
     query.stockStatus ? STOCK_FILTERS[query.stockStatus] : undefined,
@@ -161,7 +160,7 @@ export async function deleteProduct(db: Db, actor: Actor, id: number) {
   const existing = await getProduct(db, id);
   try {
     await runBatch(db, [
-      db.update(products).set({ deletedAt: new Date().toISOString(), updatedBy: actor.id }).where(live(id)),
+      db.delete(products).where(live(id)),
       auditQuery(db, actor.id, "product.delete", "product", String(id), { sku: existing.sku }),
     ]);
   } catch (error) {
@@ -183,7 +182,7 @@ const categoryColumns = {
   description: productCategories.description,
   productCount: sql<number>`(
     SELECT COUNT(*) FROM ${products}
-    WHERE ${products.categoryId} = ${productCategories.id} AND ${products.deletedAt} IS NULL
+    WHERE ${products.categoryId} = ${productCategories.id}
   )`,
 };
 
@@ -242,8 +241,6 @@ export async function deleteCategory(db: Db, actor: Actor, id: number) {
     throw new ApiError(409, "CATEGORY_IN_USE", "Danh mục vẫn còn sản phẩm nên không thể xóa");
   }
   await runBatch(db, [
-    // Soft-deleted products have no stock history, so they can be removed for good.
-    db.delete(products).where(and(eq(products.categoryId, id), isNotNull(products.deletedAt))),
     db.delete(productCategories).where(eq(productCategories.id, id)),
     auditQuery(db, actor.id, "category.delete", "product_category", String(id), {
       code: existing.code,

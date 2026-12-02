@@ -190,6 +190,6 @@ describe("inventory database rules", () => {
 
   it("does not allow deleting a product that has stock history", async () => {
     await draft("import", [[PRODUCT, 1]]);
-    await expect(run("DELETE FROM products WHERE id = 1")).rejects.toThrow(/FOREIGN KEY/);
+    await expect(run("DELETE FROM products WHERE id = 1")).rejects.toThrow(/PRODUCT_HAS_INVENTORY_HISTORY/);
   });
 });

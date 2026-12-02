@@ -1,4 +1,4 @@
-import { and, asc, count, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, count, eq, ne, sql } from "drizzle-orm";
 import type { Role } from "@shared/permissions";
 import type { UserAccount, UserName } from "@shared/types";
 import type { UserCreateInput, UserUpdateInput } from "@shared/validation/users";
@@ -60,7 +60,7 @@ async function assertEmployeeFree(db: Db, employeeId: number | null, exceptUserI
   const [employee] = await db
     .select({ id: employees.id })
     .from(employees)
-    .where(and(eq(employees.id, employeeId), isNull(employees.deletedAt)))
+    .where(eq(employees.id, employeeId))
     .limit(1);
   if (!employee) throw invalid("employeeId", "Nhân viên không tồn tại hoặc đã bị xóa");
   const [taken] = await db

@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, getTableColumns, gte, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, getTableColumns, gte, lt, or, sql } from "drizzle-orm";
 import { formatDateTime, vnDayEndUtc, vnDayStartUtc } from "@shared/format";
 import { CUSTOMER_TIER_LABELS, CUSTOMER_TYPE_LABELS } from "@shared/labels";
 import { canAssignTier, seesAllCustomers } from "@shared/permissions";
@@ -24,7 +24,7 @@ import {
   toPage,
 } from "../lib/db";
 
-const tableColumns = omit(getTableColumns(customers), ["searchText", "deletedAt"]);
+const tableColumns = omit(getTableColumns(customers), ["searchText"]);
 /**
  * Customer columns plus the care employee's code and name (left join, deleted employees hidden).
  * The joined columns need their own aliases: D1 returns rows keyed by column name, so a bare
@@ -35,13 +35,13 @@ const columns = {
   careEmployeeCode: sql<string | null>`${employees.code}`.as("care_employee_code"),
   careEmployeeName: sql<string | null>`${employees.fullName}`.as("care_employee_name"),
 };
-const careEmployeeJoin = and(eq(employees.id, customers.careEmployeeId), isNull(employees.deletedAt));
+const careEmployeeJoin = eq(employees.id, customers.careEmployeeId);
 const noteColumns = {
   id: customerNotes.id,
   content: customerNotes.content,
   createdAt: customerNotes.createdAt,
 };
-const live = (id: number) => and(eq(customers.id, id), isNull(customers.deletedAt));
+const live = (id: number) => eq(customers.id, id);
 
 const SORT_COLUMNS = {
   code: customers.code,
@@ -59,7 +59,7 @@ async function assertCareEmployee(db: Db, employeeId: number | null) {
   const [row] = await db
     .select({ id: employees.id })
     .from(employees)
-    .where(and(eq(employees.id, employeeId), isNull(employees.deletedAt)))
+    .where(eq(employees.id, employeeId))
     .limit(1);
   if (!row) {
     const message = "Nhân viên không tồn tại hoặc đã bị xóa";
@@ -89,7 +89,6 @@ function visibleTo(actor: Actor) {
 
 export async function listCustomers(db: Db, query: CustomerListQuery, actor: Actor) {
   const where = and(
-    isNull(customers.deletedAt),
     visibleTo(actor),
     query.type ? eq(customers.type, query.type) : undefined,
     query.tier ? eq(customers.tier, query.tier) : undefined,
@@ -207,10 +206,17 @@ export async function updateCustomer(db: Db, actor: Actor, id: number, input: Cu
 
 export async function deleteCustomer(db: Db, actor: Actor, id: number) {
   const existing = await findCustomer(db, id, actor);
-  await runBatch(db, [
-    db.update(customers).set({ deletedAt: new Date().toISOString(), updatedBy: actor.id }).where(live(id)),
-    auditQuery(db, actor.id, "customer.delete", "customer", String(id), { code: existing.code }),
-  ]);
+  try {
+    await runBatch(db, [
+      db.delete(customers).where(live(id)),
+      auditQuery(db, actor.id, "customer.delete", "customer", String(id), { code: existing.code }),
+    ]);
+  } catch (error) {
+    if (dbErrorText(error).includes("CUSTOMER_HAS_INVENTORY_HISTORY")) {
+      throw new ApiError(409, "CUSTOMER_HAS_HISTORY", "Khách hàng đã có phiếu xuất kho nên không thể xóa.");
+    }
+    throw error;
+  }
 }
 
 export async function addCustomerNote(

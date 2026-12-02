@@ -230,7 +230,7 @@ Các quy tắc nằm trong trigger của `migrations/0001_inventory_rules.sql` v
 - Phiếu đảo ngược phải triệt tiêu đúng từng dòng của một phiếu đã xác nhận. Loại phiếu không đổi được sau khi tạo.
 - Số tồn luôn phải bằng tổng các dòng đã xác nhận trong lịch sử, và dòng tồn kho không xóa được khi sản phẩm còn tồn tại.
 - Số lượng và tiền phải là số nguyên.
-- Sản phẩm đã có giao dịch kho không xóa được, kể cả xóa mềm; hãy chuyển sang trạng thái ngừng kinh doanh.
+- Xóa là xóa hẳn bản ghi khỏi DB (không còn cờ `deleted_at`). Sản phẩm, khách hàng, nhân viên đã có trên phiếu kho thì không xóa được: sản phẩm chuyển sang ngừng kinh doanh, nhân viên chuyển sang nghỉ việc.
 
 Doanh thu là thành tiền của các phiếu xuất đã xác nhận, không tính phiếu đã đảo ngược và phiếu xuất cho nhân viên. Lợi nhuận gộp là doanh thu trừ giá vốn, với giá vốn là giá nhập của sản phẩm tại lúc xác nhận phiếu. Số này chưa trừ lương, mặt bằng và các chi phí khác.
 

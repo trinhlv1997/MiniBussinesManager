@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { canEditStrategy } from "@shared/permissions";
 import { MAX_STRATEGIES, MAX_STRATEGY_ITEMS } from "@shared/strategy";
@@ -60,7 +60,7 @@ export async function listStrategies(db: Db, actor: Actor): Promise<Strategy[]> 
         done: strategyActions.done,
       })
       .from(strategyActions)
-      .leftJoin(employees, and(eq(employees.id, strategyActions.ownerEmployeeId), isNull(employees.deletedAt)))
+      .leftJoin(employees, eq(employees.id, strategyActions.ownerEmployeeId))
       .orderBy(asc(strategyActions.done), asc(strategyActions.sortOrder), asc(strategyActions.id)),
     db
       .select({
@@ -158,7 +158,7 @@ async function assertRoom(db: Db, strategyId: number, table: ItemTable, field: s
 
 async function assertOwner(db: Db, employeeId: number | null) {
   if (employeeId === null) return;
-  const [row] = await db.select({ id: employees.id }).from(employees).where(and(eq(employees.id, employeeId), isNull(employees.deletedAt))).limit(1);
+  const [row] = await db.select({ id: employees.id }).from(employees).where(eq(employees.id, employeeId)).limit(1);
   if (!row) throw invalid("ownerEmployeeId", "Nhân viên không tồn tại hoặc đã bị xóa");
 }
 
@@ -293,6 +293,6 @@ export async function listOwnerOptions(db: Db, actor: Actor) {
   return db
     .select({ id: employees.id, code: employees.code, fullName: employees.fullName })
     .from(employees)
-    .where(and(isNull(employees.deletedAt), inArray(employees.status, ["active", "on_leave"])))
+    .where(and(inArray(employees.status, ["active", "on_leave"])))
     .orderBy(asc(employees.fullName));
 }

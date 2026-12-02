@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, getTableColumns, isNull } from "drizzle-orm";
+import { and, asc, count, desc, eq, getTableColumns } from "drizzle-orm";
 import { formatDate } from "@shared/format";
 import { EMPLOYEE_STATUS_LABELS } from "@shared/labels";
 import { toSearchText } from "@shared/text";
@@ -6,8 +6,9 @@ import type { Employee, EmployeeDetail } from "@shared/types";
 import type { EmployeeInput, EmployeeListQuery } from "@shared/validation/entities";
 import type { Db } from "../../db/client";
 import type { Actor } from "../env";
-import { customers, employees } from "../../db/schema";
+import { employees } from "../../db/schema";
 import type { ExportColumn } from "../lib/export";
+import { ApiError } from "../lib/errors";
 import {
   LAST_INSERT_ID,
   auditQuery,
@@ -22,9 +23,9 @@ import {
   toPage,
 } from "../lib/db";
 
-const detailColumns = omit(getTableColumns(employees), ["searchText", "deletedAt"]);
+const detailColumns = omit(getTableColumns(employees), ["searchText"]);
 const listColumns = omit(detailColumns, ["avatar"]);
-const live = (id: number) => and(eq(employees.id, id), isNull(employees.deletedAt));
+const live = (id: number) => eq(employees.id, id);
 
 const SORT_COLUMNS = {
   code: employees.code,
@@ -47,7 +48,6 @@ function rethrow(error: unknown): never {
 
 export async function listEmployees(db: Db, query: EmployeeListQuery) {
   const where = and(
-    isNull(employees.deletedAt),
     query.status ? eq(employees.status, query.status) : undefined,
     query.search ? matchSearch(employees.searchText, query.search) : undefined,
   );
@@ -107,12 +107,18 @@ export async function updateEmployee(db: Db, actor: Actor, id: number, input: Em
 
 export async function deleteEmployee(db: Db, actor: Actor, id: number) {
   const existing = await getEmployee(db, id);
-  await runBatch(db, [
-    db.update(employees).set({ deletedAt: new Date().toISOString(), updatedBy: actor.id }).where(live(id)),
-    // Nhân viên bị xoá (mềm) thì khách hàng họ chăm sóc trở về "chưa phân công".
-    db.update(customers).set({ careEmployeeId: null }).where(eq(customers.careEmployeeId, id)),
-    auditQuery(db, actor.id, "employee.delete", "employee", String(id), { code: existing.code }),
-  ]);
+  try {
+    await runBatch(db, [
+      // Khách hàng họ chăm sóc, khách tiềm năng, tài khoản đăng nhập... tự về "chưa phân công" (FK ON DELETE SET NULL).
+      db.delete(employees).where(live(id)),
+      auditQuery(db, actor.id, "employee.delete", "employee", String(id), { code: existing.code }),
+    ]);
+  } catch (error) {
+    if (dbErrorText(error).includes("EMPLOYEE_HAS_INVENTORY_HISTORY")) {
+      throw new ApiError(409, "EMPLOYEE_HAS_HISTORY", "Nhân viên đã nhận hàng trên phiếu xuất kho nên không thể xóa. Hãy chuyển sang trạng thái nghỉ việc.");
+    }
+    throw error;
+  }
 }
 
 export const EMPLOYEE_EXPORT: ExportColumn<Employee>[] = [

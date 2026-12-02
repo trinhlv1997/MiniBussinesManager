@@ -167,17 +167,17 @@ describe("whole-number values", () => {
   });
 });
 
-describe("soft-deleted products", () => {
-  it("cannot hide a product that has stock history", async () => {
+describe("deleting products", () => {
+  it("cannot delete a product that has stock history", async () => {
     await confirmedImport(5);
-    await expect(run("UPDATE products SET deleted_at = ? WHERE id = 1", CONFIRMED_AT)).rejects.toThrow(
-      /PRODUCT_HAS_INVENTORY_HISTORY/,
-    );
+    await expect(run("DELETE FROM products WHERE id = 1")).rejects.toThrow(/PRODUCT_HAS_INVENTORY_HISTORY/);
   });
 
-  it("cannot be added to a document", async () => {
-    await run("UPDATE products SET deleted_at = ? WHERE id = 2", CONFIRMED_AT);
+  it("removes a product without history together with its stock row", async () => {
+    await run("DELETE FROM products WHERE id = 2");
+    const balance = await env.DB.prepare("SELECT 1 FROM inventory_balances WHERE product_id = 2").first();
+    expect(balance).toBeNull();
     const id = await createDocument("import");
-    await expect(addLine(id, 1, 2)).rejects.toThrow(/INVENTORY_PRODUCT_DELETED/);
+    await expect(addLine(id, 1, 2)).rejects.toThrow(/FOREIGN KEY/);
   });
 });

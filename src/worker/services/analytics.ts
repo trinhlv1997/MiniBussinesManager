@@ -163,7 +163,7 @@ const categoryQuery = (db: Db, categoryId?: number) =>
       COALESCE(SUM(b.quantity), 0) AS quantity,
       COALESCE(SUM(b.quantity * p.cost_price), 0) AS value
     FROM product_categories c
-    LEFT JOIN products p ON p.category_id = c.id AND p.deleted_at IS NULL
+    LEFT JOIN products p ON p.category_id = c.id
     LEFT JOIN inventory_balances b ON b.product_id = p.id
     ${categoryId ? sql`WHERE c.id = ${categoryId}` : sql``}
     GROUP BY c.id
@@ -173,7 +173,7 @@ const alertQuery = (db: Db, kind: "low" | "out", limit: number, categoryId?: num
   rawQuery<StockAlertProduct>(db, sql`
     SELECT p.id, p.sku, p.name, p.unit, b.quantity, p.min_stock AS minStock
     FROM products p JOIN inventory_balances b ON b.product_id = p.id
-    WHERE p.deleted_at IS NULL AND p.status = 'active'
+    WHERE p.status = 'active'
       AND ${kind === "out" ? sql`b.quantity = 0` : sql`b.quantity > 0 AND b.quantity <= p.min_stock`}
       ${categoryId ? sql`AND p.category_id = ${categoryId}` : sql``}
     ORDER BY b.quantity, p.name
@@ -199,15 +199,15 @@ const stockTotalsQuery = (db: Db, filter: Filter = {}) =>
       COALESCE(SUM(p.status = 'active' AND b.quantity > 0 AND b.quantity <= p.min_stock), 0) AS lowStock,
       COALESCE(SUM(p.status = 'active' AND b.quantity = 0), 0) AS outOfStock
     FROM products p JOIN inventory_balances b ON b.product_id = p.id
-    WHERE p.deleted_at IS NULL
+    WHERE 1 = 1
       ${filter.productId ? sql`AND p.id = ${filter.productId}` : sql``}
       ${filter.categoryId ? sql`AND p.category_id = ${filter.categoryId}` : sql``}`);
 
 export async function getDashboardSummary(db: Db, range: DateRange): Promise<DashboardSummary> {
   const results = await readBatch(db, [
     rawQuery(db, sql`
-      SELECT (SELECT COUNT(*) FROM employees WHERE deleted_at IS NULL) AS employees,
-        (SELECT COUNT(*) FROM customers WHERE deleted_at IS NULL) AS customers`),
+      SELECT (SELECT COUNT(*) FROM employees) AS employees,
+        (SELECT COUNT(*) FROM customers) AS customers`),
     stockTotalsQuery(db),
     // Documents cancelled by a confirmed reversal no longer count.
     rawQuery(db, sql`
@@ -224,8 +224,8 @@ export async function getDashboardSummary(db: Db, range: DateRange): Promise<Das
     alertQuery(db, "out", ALERT_LIST_SIZE),
     rawQuery(db, sql`
       SELECT id, code, name, type, created_at AS createdAt
-      FROM customers WHERE deleted_at IS NULL
-        AND created_at >= ${vnDayStartUtc(range.from)} AND created_at < ${vnDayEndUtc(range.to)}
+      FROM customers
+      WHERE created_at >= ${vnDayStartUtc(range.from)} AND created_at < ${vnDayEndUtc(range.to)}
       ORDER BY created_at DESC, id DESC LIMIT 6`),
     rawQuery(db, sql`
       SELECT t.id, t.code, t.type, t.transaction_date AS transactionDate,
@@ -292,10 +292,10 @@ export async function getEmployeeReport(db: Db, range: DateRange): Promise<Emplo
         COALESCE(SUM(status = 'on_leave'), 0) AS onLeave,
         COALESCE(SUM(status = 'resigned'), 0) AS resigned,
         COALESCE(SUM(CASE WHEN status = 'active' THEN base_salary END), 0) AS activePayroll
-      FROM employees WHERE deleted_at IS NULL`),
+      FROM employees`),
     rawQuery(db, sql`
       SELECT hire_date AS day, COUNT(*) AS count FROM employees
-      WHERE deleted_at IS NULL AND hire_date BETWEEN ${range.from} AND ${range.to}
+      WHERE hire_date BETWEEN ${range.from} AND ${range.to}
       GROUP BY hire_date`),
   ])) as [Omit<EmployeeReport, "hires">[], { day: string; count: number }[]];
   return { ...totals[0]!, hires: buildCountSeries(range, hires) };
@@ -310,11 +310,10 @@ export async function getCustomerReport(db: Db, range: DateRange): Promise<Custo
         COALESCE(SUM(tier = 'vip'), 0) AS vip,
         COALESCE(SUM(tier = 'normal'), 0) AS normal,
         COALESCE(SUM(tier = 'basic'), 0) AS basic
-      FROM customers WHERE deleted_at IS NULL`),
+      FROM customers`),
     rawQuery(db, sql`
       SELECT date(created_at, '+7 hours') AS day, COUNT(*) AS count FROM customers
-      WHERE deleted_at IS NULL
-        AND created_at >= ${vnDayStartUtc(range.from)} AND created_at < ${vnDayEndUtc(range.to)}
+      WHERE created_at >= ${vnDayStartUtc(range.from)} AND created_at < ${vnDayEndUtc(range.to)}
       GROUP BY day`),
   ])) as [Omit<CustomerReport, "series" | "newInRange">[], { day: string; count: number }[]];
   return {

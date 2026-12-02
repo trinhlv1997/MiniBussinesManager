@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { Team, TeamCandidate } from "@shared/types";
 import type { TeamInput, TeamMembersInput } from "@shared/validation/tasks";
@@ -66,7 +66,6 @@ export async function listTeamCandidates(db: Db): Promise<TeamCandidate[]> {
       .from(employees)
       .where(
         and(
-          isNull(employees.deletedAt),
           ne(employees.status, "resigned"),
           sql`NOT EXISTS (SELECT 1 FROM admin_users u WHERE u.employee_id = ${employees.id})`,
         ),
@@ -131,7 +130,7 @@ async function validateNewMembers(db: Db, input: TeamInput) {
     db
       .select({ id: employees.id })
       .from(employees)
-      .where(and(inArray(employees.id, employeeIds), isNull(employees.deletedAt), ne(employees.status, "resigned"))),
+      .where(and(inArray(employees.id, employeeIds), ne(employees.status, "resigned"))),
     db.select({ employeeId: adminUsers.employeeId }).from(adminUsers).where(inArray(adminUsers.employeeId, employeeIds)),
     db.select({ username: adminUsers.username }).from(adminUsers).where(inArray(adminUsers.username, usernames)),
   ]);

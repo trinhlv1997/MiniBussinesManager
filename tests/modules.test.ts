@@ -57,7 +57,7 @@ describe("access control", () => {
 });
 
 describe("employees", () => {
-  it("creates, reads, updates and soft-deletes", async () => {
+  it("creates, reads, updates and deletes the row", async () => {
     const row = await created("/api/employees", employee);
     expect(row.code).toBe("NV0001");
     const detail = await read<{ phone: string }>(`/api/employees/${row.id}`);
@@ -67,10 +67,8 @@ describe("employees", () => {
     expect(updated.status).toBe(200);
     expect((await send(`/api/employees/${row.id}`, "DELETE")).status).toBe(200);
     expect((await api(`/api/employees/${row.id}`, { cookie })).status).toBe(404);
-    const stored = await env.DB.prepare("SELECT deleted_at FROM employees WHERE id = ?")
-      .bind(row.id)
-      .first<{ deleted_at: string }>();
-    expect(stored?.deleted_at).toBeTruthy();
+    const stored = await env.DB.prepare("SELECT id FROM employees WHERE id = ?").bind(row.id).first();
+    expect(stored).toBeNull();
   });
 
   it("requires a unique code but frees it after deletion", async () => {
