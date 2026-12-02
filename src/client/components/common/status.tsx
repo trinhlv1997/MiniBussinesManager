@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { Link } from "react-router";
 import {
   CUSTOMER_TIER_LABELS,
   CUSTOMER_TYPE_LABELS,
@@ -124,6 +125,7 @@ export function StatCard({
   note,
   loading,
   tone = "neutral",
+  to,
 }: {
   label: string;
   value: string;
@@ -131,10 +133,18 @@ export function StatCard({
   note?: string;
   loading?: boolean;
   tone?: StatTone;
+  /** Có thì cả thẻ là liên kết tới màn hình chi tiết tương ứng. */
+  to?: string;
 }) {
   const styles = STAT_TONES[tone];
-  return (
-    <Card className={cn("gap-1 p-4", styles.card)}>
+  const card = (
+    <Card
+      className={cn(
+        "gap-1 p-4",
+        styles.card,
+        to && "h-full transition-shadow group-hover:shadow-md group-hover:ring-1 group-hover:ring-primary/40",
+      )}
+    >
       <div className={cn("flex items-center justify-between gap-2 text-sm text-muted-foreground", styles.text)}>
         <span>{label}</span>
         <IconChip icon={icon} tone={tone} />
@@ -148,5 +158,15 @@ export function StatCard({
       )}
       {note && <p className={cn("text-xs text-muted-foreground", styles.text)}>{note}</p>}
     </Card>
+  );
+  if (!to) return card;
+  return (
+    <Link
+      to={to}
+      aria-label={`${label}: xem chi tiết`}
+      className="group block rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+    >
+      {card}
+    </Link>
   );
 }

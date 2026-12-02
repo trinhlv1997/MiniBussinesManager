@@ -19,6 +19,7 @@ import {
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { formatDate, formatNumber, formatVnd } from "@shared/format";
+import type { Module } from "@shared/permissions";
 import type { DashboardCharts, DashboardSummary, StockAlertProduct } from "@shared/types";
 import { CategoryChart, ChartCard, MovementChart, SalesChart, TrendChart } from "@/components/charts/lazy-charts";
 import { DateRangeFilter } from "@/components/common/date-picker";
@@ -34,6 +35,7 @@ import {
 } from "@/components/common/status";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useCan } from "@/features/auth/use-auth";
 import { useDateRange } from "@/hooks/use-date-range";
 import { apiRequest } from "@/lib/api";
 import { toQueryString } from "@/lib/resource";
@@ -122,6 +124,10 @@ export default function DashboardPage() {
   const loading = summary.isPending;
   const number = (value?: number) => (value === undefined ? "" : formatNumber(value));
   const isLoss = (data?.grossProfit ?? 0) < 0;
+  const can = useCan();
+  // Ô chỉ bấm được khi vai trò được vào màn hình đích (nếu không Guard sẽ đẩy về trang chủ).
+  const link = (module: Module, path: string, params?: Record<string, string>) =>
+    can(module) ? `${path}${params ? toQueryString(params) : ""}` : undefined;
 
   return (
     <>
@@ -162,14 +168,14 @@ export default function DashboardPage() {
               />
             </div>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <StatCard loading={loading} label="Tổng nhân viên" icon={Users} value={number(data?.employees)} />
-              <StatCard loading={loading} label="Tổng khách hàng" icon={UserRound} value={number(data?.customers)} />
-              <StatCard loading={loading} label="Tổng sản phẩm" icon={Package} value={number(data?.products)} />
-              <StatCard loading={loading} tone="info" label="Tổng số lượng tồn" icon={Boxes} value={number(data?.stockQuantity)} />
-              <StatCard loading={loading} tone={alertTone(data?.lowStock, "warning")} label="Sắp hết hàng" icon={TriangleAlert} value={number(data?.lowStock)} />
-              <StatCard loading={loading} tone={alertTone(data?.outOfStock, "danger")} label="Hết hàng" icon={CircleOff} value={number(data?.outOfStock)} />
-              <StatCard loading={loading} tone="import" label="Giao dịch nhập kho" icon={ArrowDownToLine} value={number(data?.importTransactions)} note="Trong khoảng đã chọn" />
-              <StatCard loading={loading} tone="export" label="Giao dịch xuất kho" icon={ArrowUpFromLine} value={number(data?.exportTransactions)} note="Trong khoảng đã chọn" />
+              <StatCard loading={loading} label="Tổng nhân viên" icon={Users} value={number(data?.employees)} to={link("employees", "/nhan-vien")} />
+              <StatCard loading={loading} label="Tổng khách hàng" icon={UserRound} value={number(data?.customers)} to={link("customers", "/khach-hang")} />
+              <StatCard loading={loading} label="Tổng sản phẩm" icon={Package} value={number(data?.products)} to={link("products", "/san-pham")} />
+              <StatCard loading={loading} tone="info" label="Tổng số lượng tồn" icon={Boxes} value={number(data?.stockQuantity)} to={link("inventory", "/kho", { tab: "stock" })} />
+              <StatCard loading={loading} tone={alertTone(data?.lowStock, "warning")} label="Sắp hết hàng" icon={TriangleAlert} value={number(data?.lowStock)} to={link("inventory", "/kho", { tab: "stock", stockStatus: "low_stock", status: "active" })} />
+              <StatCard loading={loading} tone={alertTone(data?.outOfStock, "danger")} label="Hết hàng" icon={CircleOff} value={number(data?.outOfStock)} to={link("inventory", "/kho", { tab: "stock", stockStatus: "out_of_stock", status: "active" })} />
+              <StatCard loading={loading} tone="import" label="Giao dịch nhập kho" icon={ArrowDownToLine} value={number(data?.importTransactions)} note="Trong khoảng đã chọn" to={link("inventory", "/kho", { tab: "history", type: "import", status: "confirmed", from, to })} />
+              <StatCard loading={loading} tone="export" label="Giao dịch xuất kho" icon={ArrowUpFromLine} value={number(data?.exportTransactions)} note="Trong khoảng đã chọn" to={link("inventory", "/kho", { tab: "history", type: "export", status: "confirmed", from, to })} />
             </div>
           </div>
 
