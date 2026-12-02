@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Megaphone, PhoneCall, Plus } from "lucide-react";
 import { formatDate, formatNumber } from "@shared/format";
-import { LEAD_POTENTIAL_LABELS, LEAD_SOURCE_LABELS, LEAD_STATUS_LABELS, LEAD_TIER_LABELS, type LeadStatus } from "@shared/leads";
+import { LEAD_POTENTIAL_LABELS, LEAD_SOURCE_LABELS, LEAD_STATUS_LABELS, LEAD_TIER_LABELS, type LeadPotential, type LeadSource, type LeadStatus } from "@shared/leads";
+import type { CustomerTier } from "@shared/labels";
 import { managesAllLeads } from "@shared/permissions";
 import type { Lead, LeadSummary } from "@shared/types";
 import { DataTable, type Column } from "@/components/common/data-table";
@@ -14,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useSession } from "@/features/auth/use-auth";
 import { LEADS, LeadDetailDialog, LeadFormDialog, LeadStatusBadge, PotentialBadge, usePicOptions, useStartCare } from "@/features/leads/lead-dialogs";
+import { InlineDate, InlineSelect, InlineText, useLeadInlineSave } from "@/features/leads/inline-edit";
 import { useEntityDialog } from "@/hooks/use-entity-dialog";
 import { useListParams } from "@/hooks/use-list-params";
 import { apiRequest } from "@/lib/api";
@@ -60,6 +62,8 @@ export default function LeadsPage() {
   const remove = useDeleteResource(LEADS.key, LEADS.path);
   const pics = usePicOptions(manages);
   const start = useStartCare();
+  // Sửa nhanh ngay trên bảng (song song với nút "Sửa" mở hộp thoại đầy đủ). Lead đã thành khách thì khoá.
+  const saveInline = useLeadInlineSave();
   const filters = {
     search: params.get("search"),
     status: params.get("status"),
@@ -110,48 +114,100 @@ export default function LeadsPage() {
       key: "potential",
       header: "Phân loại",
       sortKey: "potential",
-      cell: (row) => (
-        <div className="flex flex-col items-start gap-1">
-          <span className="hidden sm:inline">
-            <StatusBadge tone="info">{LEAD_TIER_LABELS[row.tier]}</StatusBadge>
-          </span>
-          <PotentialBadge potential={row.potential} />
-        </div>
-      ),
+      cell: (row) => {
+        const locked = row.status === "converted";
+        return (
+          <div className="flex flex-col items-start gap-1">
+            <span className="hidden sm:inline">
+              <InlineSelect
+                value={row.tier}
+                options={optionsFrom(LEAD_TIER_LABELS)}
+                disabled={locked}
+                onSave={(v) => saveInline(row, { tier: v as CustomerTier })}
+              >
+                <StatusBadge tone="info">{LEAD_TIER_LABELS[row.tier]}</StatusBadge>
+              </InlineSelect>
+            </span>
+            <InlineSelect
+              value={row.potential}
+              options={optionsFrom(LEAD_POTENTIAL_LABELS)}
+              disabled={locked}
+              onSave={(v) => saveInline(row, { potential: v as LeadPotential })}
+            >
+              <PotentialBadge potential={row.potential} />
+            </InlineSelect>
+          </div>
+        );
+      },
     },
     {
       key: "pic", cardHidden: true,
       header: "PIC",
       className: "hidden xl:table-cell whitespace-normal min-w-28",
-      cell: (row) => row.picEmployeeName ?? <span className="text-muted-foreground">Chưa giao</span>,
+      cell: (row) => (
+        <InlineSelect
+          value={row.picEmployeeId ? String(row.picEmployeeId) : ""}
+          options={pics}
+          placeholder="Chưa giao"
+          disabled={!manages || row.status === "converted"}
+          onSave={(v) => saveInline(row, { picEmployeeId: v ? Number(v) : null })}
+        >
+          {row.picEmployeeName ?? <span className="text-muted-foreground">Chưa giao</span>}
+        </InlineSelect>
+      ),
     },
     {
       key: "startDate",
       header: "Bắt đầu CS",
       sortKey: "startDate",
       className: "hidden lg:table-cell whitespace-nowrap",
-      cell: (row) => (
-        <div>
-          {row.startDate ? (
-            <p className="tabular-nums">{formatDate(row.startDate)}</p>
-          ) : (
-            <p className="text-amber-700 dark:text-amber-400">Chưa liên hệ</p>
-          )}
-          {row.source && <p className="text-xs text-muted-foreground">{LEAD_SOURCE_LABELS[row.source]}</p>}
-        </div>
-      ),
+      cell: (row) => {
+        const locked = row.status === "converted";
+        return (
+          <div className="space-y-0.5">
+            {locked ? (
+              <p className="tabular-nums">{row.startDate ? formatDate(row.startDate) : "—"}</p>
+            ) : (
+              <InlineDate value={row.startDate} onSave={(v) => saveInline(row, { startDate: v })}>
+                {row.startDate ? (
+                  <span className="tabular-nums">{formatDate(row.startDate)}</span>
+                ) : (
+                  <span className="text-amber-700 dark:text-amber-400">Chưa liên hệ</span>
+                )}
+              </InlineDate>
+            )}
+            <InlineSelect
+              value={row.source ?? ""}
+              options={optionsFrom(LEAD_SOURCE_LABELS)}
+              placeholder="Chưa rõ nguồn"
+              disabled={locked}
+              onSave={(v) => saveInline(row, { source: (v || null) as LeadSource | null })}
+            >
+              <span className="text-xs text-muted-foreground">{row.source ? LEAD_SOURCE_LABELS[row.source] : "Chưa rõ nguồn"}</span>
+            </InlineSelect>
+          </div>
+        );
+      },
     },
     {
       key: "note", cardHidden: true,
       header: "Ghi chú",
       className: "hidden xl:table-cell w-full min-w-40 max-w-80",
       cell: (row) =>
-        row.note ? (
-          <p className="line-clamp-2 text-sm whitespace-normal text-muted-foreground [overflow-wrap:anywhere]" title={row.note}>
-            {row.note}
+        row.status === "converted" ? (
+          <p className="line-clamp-2 text-sm whitespace-normal text-muted-foreground [overflow-wrap:anywhere]" title={row.note ?? undefined}>
+            {row.note ?? "—"}
           </p>
         ) : (
-          <span className="text-muted-foreground">—</span>
+          <InlineText value={row.note ?? ""} placeholder="Thêm ghi chú…" onSave={(v) => saveInline(row, { note: v || null })}>
+            {row.note ? (
+              <span className="line-clamp-2 text-sm whitespace-normal text-muted-foreground [overflow-wrap:anywhere]" title={row.note}>
+                {row.note}
+              </span>
+            ) : (
+              <span className="text-muted-foreground">Thêm ghi chú…</span>
+            )}
+          </InlineText>
         ),
     },
     { key: "status", cardHidden: true, header: "Trạng thái", className: "hidden sm:table-cell", cell: (row) => <LeadStatusBadge status={row.status} /> },

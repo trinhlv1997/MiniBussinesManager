@@ -20,9 +20,8 @@ export function canExportInvoice(document: InventoryTransactionDetail): boolean 
 export const invoiceFileName = (document: Pick<InventoryTransactionDetail, "code">) =>
   `phieu-xuat-kho-${document.code}.pdf`;
 
-/** Bút toán bán hàng theo Thông tư 200: Nợ 131 (phải thu khách hàng) / Có 5111 (doanh thu bán hàng hoá). */
-const DEBIT_ACCOUNT = "131";
-const CREDIT_ACCOUNT = "5111";
+/** Thuế GTGT (VAT) 8%. */
+const VAT_RATE = 0.08;
 /** Số dòng tối thiểu của bảng hàng, các dòng thừa để trống như mẫu phiếu in sẵn. */
 const MIN_ROWS = 15;
 
@@ -79,6 +78,9 @@ export function buildInvoiceDefinition({ document, company, customer, logo }: In
   }));
   // Chỉ in phiếu xuất cho khách (luôn có thành tiền); `?? 0` cho kiểu dữ liệu chung có thể null.
   const total = document.totalAmount ?? 0;
+  // Thuế GTGT 8% (làm tròn đến đồng) và tổng tiền thanh toán gồm thuế.
+  const vat = Math.round(total * VAT_RATE);
+  const grandTotal = total + vat;
   const missingPrice = lines.some((line) => line.unitPrice === null);
   const customerName = customer?.name ?? document.recipientName ?? "";
   // Khách doanh nghiệp: "Người mua" là người liên hệ; khách cá nhân thì để trống như mẫu.
@@ -109,14 +111,15 @@ export function buildInvoiceDefinition({ document, company, customer, logo }: In
         [head("STT"), head("Mã hàng"), head("Tên hàng"), head("Đơn vị\ntính"), head("Số lượng"), head("Đơn giá"), head("Thành tiền")],
         ...itemRows,
         ...padding,
-        [...span6({ text: "Cộng", bold: true }), { text: formatNumber(total), bold: true, alignment: "right" }],
+        [...span6({ text: "Cộng tiền hàng:", alignment: "right" }), { text: formatNumber(total), alignment: "right" }],
+        [...span6({ text: "Thuế GTGT (8%):", alignment: "right" }), { text: formatNumber(vat), alignment: "right" }],
         [
-          ...span6({ text: "Cộng tiền hàng:", alignment: "right", color: ORANGE }),
-          { text: formatNumber(total), bold: true, alignment: "right", color: ORANGE },
+          ...span6({ text: "Tổng cộng tiền thanh toán:", alignment: "right", bold: true, color: ORANGE }),
+          { text: formatNumber(grandTotal), bold: true, alignment: "right", color: ORANGE },
         ],
         [
           {
-            text: `Số tiền viết bằng chữ: ${vndInWords(total, { thousand: "ngàn", even: true })}.`,
+            text: `Số tiền viết bằng chữ: ${vndInWords(grandTotal, { thousand: "ngàn", even: true })}.`,
             bold: true,
             italics: true,
             colSpan: 7,
@@ -198,11 +201,10 @@ export function buildInvoiceDefinition({ document, company, customer, logo }: In
             width: 150,
             stack: [labelTable(
               [
-                ["Nợ", DEBIT_ACCOUNT, BLUE],
-                ["Có", CREDIT_ACCOUNT, BLUE],
                 ["Loại tiền", "VND", BLUE],
+                ["Thuế suất GTGT", "8%", BLUE],
               ],
-              60,
+              88,
             )],
           },
         ],
@@ -213,7 +215,6 @@ export function buildInvoiceDefinition({ document, company, customer, logo }: In
       ...(missingPrice
         ? [{ text: "Một số dòng chưa có đơn giá nên không được tính vào tổng tiền.", fontSize: 8, color: ORANGE, margin: [0, 4, 0, 0] } as Content]
         : []),
-      { text: `Số chứng từ gốc kèm theo: ${document.reference ?? ""}`, margin: [0, 6, 0, 0] },
       {
         // unbreakable: khối chữ ký (kèm khoảng trống để ký) không bị cắt sang trang sau.
         unbreakable: true,
