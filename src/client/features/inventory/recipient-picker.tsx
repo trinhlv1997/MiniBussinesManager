@@ -18,7 +18,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { applyServerErrors } from "@/lib/form-errors";
-import { useCan } from "@/features/auth/use-auth";
+import { canSeeDistributorPrice } from "@shared/permissions";
+import { useCan, useSession } from "@/features/auth/use-auth";
 import { useResourceList, useSaveResource } from "@/lib/resource";
 
 /** `tier` chỉ có khi người nhận là khách hàng; form phiếu xuất dùng nó để chọn giá bán. */
@@ -125,11 +126,15 @@ export function RecipientPicker({
   onSelect: (recipient: Recipient) => void;
 }) {
   const can = useCan();
+  const { data: me } = useSession();
+  // Nhân viên không được xuất cho khách VIP (NPP): ẩn khách VIP khỏi danh sách chọn.
+  const hideVip = me ? !canSeeDistributorPrice(me.role) : false;
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Mode>(isEmployee && can("employees") ? "employee" : "customer");
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
-  const { options, isPlaceholder } = useOptions(mode, search);
+  const { options: rawOptions, isPlaceholder } = useOptions(mode, search);
+  const options = hideVip ? rawOptions?.filter((option) => option.tier !== "vip") : rawOptions;
 
   const typed = search.trim();
   const hasExactMatch = options?.some((option) => toSearchText(option.name) === toSearchText(typed));

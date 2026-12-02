@@ -252,6 +252,7 @@ export async function deleteCategory(db: Db, actor: Actor, id: number) {
 }
 
 export const PRODUCT_COST_HEADER = "Giá nhập (VND)";
+export const PRODUCT_DISTRIBUTOR_HEADER = "Giá phân phối (VND)";
 
 export const PRODUCT_EXPORT: ExportColumn<Product>[] = [
   { header: "Mã SKU", value: (row) => row.sku },
@@ -263,7 +264,7 @@ export const PRODUCT_EXPORT: ExportColumn<Product>[] = [
   { header: "Đơn vị tính", value: (row) => row.unit },
   { header: PRODUCT_COST_HEADER, value: (row) => row.costPrice },
   // Giá thực áp dụng (để trống = bằng giá lẻ), để bảng tính luôn có số.
-  { header: "Giá phân phối (VND)", value: (row) => priceForTier(row, "vip") },
+  { header: PRODUCT_DISTRIBUTOR_HEADER, value: (row) => priceForTier(row, "vip") },
   { header: "Giá đại lý (VND)", value: (row) => priceForTier(row, "normal") },
   { header: "Giá khách lẻ (VND)", value: (row) => row.salePrice },
   { header: "Số lượng tồn", value: (row) => row.quantity },

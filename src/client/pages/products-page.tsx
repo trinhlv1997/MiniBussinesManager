@@ -3,7 +3,7 @@ import { useState } from "react";
 import { formatNumber, formatVnd } from "@shared/format";
 import { priceForTier } from "@shared/pricing";
 import { PRODUCT_STATUS_LABELS, STOCK_STATUS_LABELS } from "@shared/labels";
-import { canManageCatalog, canSeeCostPrice } from "@shared/permissions";
+import { canManageCatalog, canSeeCostPrice, canSeeDistributorPrice } from "@shared/permissions";
 import type { Product } from "@shared/types";
 import { DataTable, type Column } from "@/components/common/data-table";
 import { ConfirmDialog } from "@/components/common/dialogs";
@@ -39,6 +39,8 @@ export default function ProductsPage() {
   // Nhân viên chỉ xem sản phẩm và không thấy giá nhập (server cũng chặn / ẩn).
   const manages = me ? canManageCatalog(me.role) : false;
   const seesCost = me ? canSeeCostPrice(me.role) : false;
+  // Nhân viên không xem giá phân phối (NPP): bỏ phần "PP …" ở cột Giá bán.
+  const seesDistributor = me ? canSeeDistributorPrice(me.role) : false;
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const categories = useCategories();
   const list = useResourceList<Product>(PRODUCTS.key, PRODUCTS.path, params.values);
@@ -83,8 +85,9 @@ export default function ProductsPage() {
       cell: (row) => (
         <div className="tabular-nums leading-tight">
           <p title="Giá khách lẻ">{formatVnd(row.salePrice)}</p>
-          <p className="text-xs whitespace-nowrap text-muted-foreground" title="Giá đại lý · Giá phân phối">
-            ĐL {formatNumber(priceForTier(row, "normal"))} · PP {formatNumber(priceForTier(row, "vip"))}
+          <p className="text-xs whitespace-nowrap text-muted-foreground" title={seesDistributor ? "Giá đại lý · Giá phân phối" : "Giá đại lý"}>
+            ĐL {formatNumber(priceForTier(row, "normal"))}
+            {seesDistributor && ` · PP ${formatNumber(priceForTier(row, "vip"))}`}
           </p>
         </div>
       ),

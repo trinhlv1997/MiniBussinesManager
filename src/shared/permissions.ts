@@ -63,6 +63,13 @@ export const canManageCatalog = (role: Role) => role !== "employee";
 export const canSeeCostPrice = (role: Role) => role !== "employee";
 
 /**
+ * Giá phân phối (giá NPP, hạng VIP) chỉ Quản trị và Quản lý được xem: Nhân viên không bán cho nhà
+ * phân phối nên không cần, và server bỏ giá này khỏi sản phẩm trả về. Giao diện ẩn theo vai trò
+ * (không theo null, vì distributorPrice = null vốn nghĩa là "bằng giá lẻ").
+ */
+export const canSeeDistributorPrice = (role: Role) => role !== "employee";
+
+/**
  * Phiếu nhập kho (tạo, sửa nháp, xác nhận, hủy, đảo ngược): chỉ Quản trị và Quản lý, vì đơn giá phiếu nhập
  * chính là giá nhập. Nhân viên vẫn xem được danh sách phiếu nhập (đã ẩn tiền), vẫn Xuất kho và Điều chỉnh.
  */

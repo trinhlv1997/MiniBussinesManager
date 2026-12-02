@@ -1,7 +1,7 @@
 import { aliasedTable, and, count, eq, exists, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { formatDate, vnToday } from "@shared/format";
 import { TRANSACTION_STATUS_LABELS, TRANSACTION_TYPE_LABELS, type CustomerTier, type TransactionType } from "@shared/labels";
-import { seesAllCustomers } from "@shared/permissions";
+import { canSeeDistributorPrice, seesAllCustomers } from "@shared/permissions";
 import { priceForTier } from "@shared/pricing";
 import type { InventoryLine, InventoryTransaction, InventoryTransactionDetail } from "@shared/types";
 import type {
@@ -118,11 +118,15 @@ async function assertRecipientExists(db: Db, { customerId, employeeId }: Recipie
   }
   if (customerId) {
     const [row] = await db
-      .select({ id: customers.id })
+      .select({ id: customers.id, tier: customers.tier })
       .from(customers)
       .where(and(eq(customers.id, customerId), isNull(customers.deletedAt)))
       .limit(1);
     if (!row) throw recipientError("customerId", "Khách hàng không tồn tại hoặc đã bị xóa");
+    // Nhân viên không bán giá phân phối (NPP) nên không xuất kho cho khách VIP.
+    if (row.tier === "vip" && !canSeeDistributorPrice(actor.role)) {
+      throw recipientError("customerId", "Nhân viên không được xuất kho cho khách hàng NPP (VIP)");
+    }
   }
   if (employeeId) {
     const [row] = await db

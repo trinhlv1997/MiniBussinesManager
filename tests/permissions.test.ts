@@ -6,6 +6,7 @@ import { readXlsx } from "./xlsx-reader";
 
 const PASSWORD = "mat-khau-nhan-vien-01";
 type Page<T> = { items: T[]; pagination: { total: number } };
+const fieldsOf = async (response: Response) => ((await response.json()) as { error: { fields?: Record<string, string> } }).error.fields ?? {};
 
 let admin = "";
 const as = (cookie: string) => ({
@@ -380,6 +381,44 @@ describe("catalog: employees view only and never see cost prices", () => {
     expect(adjust.status).toBe(201);
     const exported = await as(cookie).send("/api/inventory/export", "POST", { transactionDate: vnToday(), lines: [{ productId: item.id, quantity: 1 }], confirm: false });
     expect(exported.status).toBe(201);
+  });
+
+  it("hides the distributor price from employees but still prices VIP exports correctly", async () => {
+    const staff = await employeeAccount("nv.sale", "Nhân viên Sale");
+    const category = await data<{ id: number }>(await as(admin).send("/api/product-categories", "POST", { name: "Chiếu sáng" }));
+    const item = await data<{ id: number }>(await as(admin).send("/api/products", "POST", product(category.id, { distributorPrice: 50000, dealerPrice: 58000 })));
+
+    // Giá phân phối bị ẩn với Nhân viên (null), giá đại lý / lẻ vẫn thấy; Quản trị thấy đủ.
+    const asEmp = await data<{ distributorPrice: number | null; dealerPrice: number | null; salePrice: number }>(await as(staff.cookie).get(`/api/products/${item.id}`));
+    expect(asEmp).toMatchObject({ distributorPrice: null, dealerPrice: 58000, salePrice: 65000 });
+    expect((await data<Page<{ distributorPrice: number | null }>>(await as(staff.cookie).get("/api/products"))).items[0]!.distributorPrice).toBeNull();
+    expect((await data<{ distributorPrice: number }>(await as(admin).get(`/api/products/${item.id}`))).distributorPrice).toBe(50000);
+    expect((await readXlsx(await as(staff.cookie).get("/api/products/export"))).headers).not.toContain("Giá phân phối (VND)");
+    expect((await readXlsx(await as(admin).get("/api/products/export"))).headers).toContain("Giá phân phối (VND)");
+
+    // Có hàng để xuất.
+    const vip = await createCustomer(admin, customer("NPP Miền Nam", { tier: "vip", careEmployeeId: staff.employeeId }));
+    const dealer = await createCustomer(admin, customer("Đại lý Sao Mai", { tier: "normal", careEmployeeId: staff.employeeId }));
+    await as(admin).send("/api/inventory/import", "POST", { transactionDate: vnToday(), lines: [{ productId: item.id, quantity: 10, unitPrice: 40000 }], confirm: true });
+    const exportBody = (customerId: number, quantity: number, confirm: boolean) => ({ transactionDate: vnToday(), customerId, lines: [{ productId: item.id, quantity }], confirm });
+
+    // Nhân viên KHÔNG xuất kho được cho khách VIP (NPP) — chặn cả phiếu nháp lẫn xác nhận.
+    const denied = await as(staff.cookie).send("/api/inventory/export", "POST", exportBody(vip.id, 2, true));
+    expect(denied.status).toBe(422);
+    expect((await fieldsOf(denied)).customerId).toContain("NPP");
+    expect((await as(staff.cookie).send("/api/inventory/export", "POST", exportBody(vip.id, 2, false))).status).toBe(422);
+
+    // Nhân viên vẫn xuất cho khách Đại lý được (giá đại lý 58000).
+    const forDealer = await as(staff.cookie).send("/api/inventory/export", "POST", exportBody(dealer.id, 1, true));
+    expect(forDealer.status).toBe(201);
+
+    // Quản trị xuất cho khách VIP vẫn được, giá phân phối thật 50000.
+    const byAdmin = await as(admin).send("/api/inventory/export", "POST", exportBody(vip.id, 2, true));
+    expect(byAdmin.status).toBe(201);
+    const docId = (await data<{ id: number }>(byAdmin)).id;
+    const asAdmin = await data<{ lines: { unitPrice: number }[]; totalAmount: number }>(await as(admin).get(`/api/inventory/transactions/${docId}`));
+    expect(asAdmin.lines[0]!.unitPrice).toBe(50000);
+    expect(asAdmin.totalAmount).toBe(100000);
   });
 
   it("lets managers manage the catalog and see cost prices", async () => {

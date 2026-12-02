@@ -20,6 +20,8 @@ import { apiRequest } from "@/lib/api";
 import { useResourceDetail, useSaveResource } from "@/lib/resource";
 import { RecordHistory } from "@/features/audit/record-history";
 import { useAuthorshipItems } from "@/features/users/use-user-names";
+import { useSession } from "@/features/auth/use-auth";
+import { canSeeDistributorPrice } from "@shared/permissions";
 
 export const PRODUCTS = { key: "products", path: "/products" };
 export const CATEGORIES = { key: "product-categories", path: "/product-categories" };
@@ -144,6 +146,9 @@ export function ProductFormDialog({ id, onClose }: { id?: number; onClose: () =>
 export function ProductDetailDialog({ id, onClose }: { id: number; onClose: () => void }) {
   const { data, error } = useDetail(id);
   const authorship = useAuthorshipItems();
+  const { data: me } = useSession();
+  // Nhân viên không xem giá phân phối (NPP): ẩn theo vai trò, không theo null (null = "bằng giá lẻ").
+  const seesDistributor = me ? canSeeDistributorPrice(me.role) : false;
   return (
     <AppDialog open onClose={onClose} title={data?.name ?? "Chi tiết sản phẩm"}>
       {error && <ErrorState description={error.message} />}
@@ -162,7 +167,9 @@ export function ProductDetailDialog({ id, onClose }: { id: number; onClose: () =
               ["Trạng thái", <ProductStatusBadge key="status" status={data.status} />],
               // costPrice = null: tài khoản không được xem giá nhập (Nhân viên) → bỏ hẳn hai dòng liên quan.
               ...(data.costPrice === null ? [] : ([["Giá nhập", formatVnd(data.costPrice)]] as [string, string][])),
-              ["Giá phân phối", data.distributorPrice === null ? `${formatVnd(data.salePrice)} (bằng giá lẻ)` : formatVnd(data.distributorPrice)],
+              ...(seesDistributor
+                ? ([["Giá phân phối", data.distributorPrice === null ? `${formatVnd(data.salePrice)} (bằng giá lẻ)` : formatVnd(data.distributorPrice)]] as [string, string][])
+                : []),
               ["Giá đại lý", data.dealerPrice === null ? `${formatVnd(data.salePrice)} (bằng giá lẻ)` : formatVnd(data.dealerPrice)],
               ["Giá khách lẻ", formatVnd(data.salePrice)],
               ["Số lượng tồn", `${formatNumber(data.quantity)} ${data.unit}`],

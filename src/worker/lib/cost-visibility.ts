@@ -1,4 +1,4 @@
-import { canSeeCostPrice } from "@shared/permissions";
+import { canSeeCostPrice, canSeeDistributorPrice } from "@shared/permissions";
 import type { InventoryTransaction, InventoryTransactionDetail, Product } from "@shared/types";
 import type { Actor } from "../env";
 
@@ -6,8 +6,12 @@ import type { Actor } from "../env";
  * Ẩn giá nhập với tài khoản không được xem (Nhân viên). Áp dụng ở tầng route cho MỌI phản hồi có giá nhập,
  * nên giao diện ẩn cột chỉ là phụ: gọi thẳng API cũng không thấy được giá.
  */
-export function maskProduct<T extends Pick<Product, "costPrice">>(actor: Actor, product: T): T {
-  return canSeeCostPrice(actor.role) ? product : { ...product, costPrice: null };
+export function maskProduct<T extends Pick<Product, "costPrice" | "distributorPrice">>(actor: Actor, product: T): T {
+  const masked = { ...product };
+  if (!canSeeCostPrice(actor.role)) masked.costPrice = null;
+  // Giá phân phối ẩn với Nhân viên; null cũng tránh đưa số thật ra client (giao diện ẩn dòng theo vai trò).
+  if (!canSeeDistributorPrice(actor.role)) masked.distributorPrice = null;
+  return masked;
 }
 
 /** Phiếu nhập dùng giá nhập làm đơn giá; phiếu đảo ngược có thể chép lại giá đó, nên ẩn tiền của cả hai. */

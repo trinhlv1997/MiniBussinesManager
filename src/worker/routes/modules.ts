@@ -34,6 +34,7 @@ import {
 } from "../services/employees";
 import {
   PRODUCT_COST_HEADER,
+  PRODUCT_DISTRIBUTOR_HEADER,
   PRODUCT_EXPORT,
   createCategory,
   createProduct,
@@ -46,7 +47,7 @@ import {
   updateProduct,
 } from "../services/products";
 import { getSettings, saveSettings } from "../services/settings";
-import { canSeeCostPrice } from "@shared/permissions";
+import { canSeeCostPrice, canSeeDistributorPrice } from "@shared/permissions";
 import { maskProduct, withoutCostSort } from "../lib/cost-visibility";
 
 export const employeeRoutes = resourceRoutes({
@@ -90,7 +91,12 @@ export const productRoutes = resourceRoutes({
   bodySchema: productSchema,
   exportName: "san-pham",
   sheetName: "Sản phẩm",
-  columns: (actor) => (canSeeCostPrice(actor.role) ? PRODUCT_EXPORT : PRODUCT_EXPORT.filter((column) => column.header !== PRODUCT_COST_HEADER)),
+  columns: (actor) => {
+    const hidden = new Set<string>();
+    if (!canSeeCostPrice(actor.role)) hidden.add(PRODUCT_COST_HEADER);
+    if (!canSeeDistributorPrice(actor.role)) hidden.add(PRODUCT_DISTRIBUTOR_HEADER);
+    return hidden.size ? PRODUCT_EXPORT.filter((column) => !hidden.has(column.header)) : PRODUCT_EXPORT;
+  },
   list: async (db, query, actor) => {
     const page = await listProducts(db, withoutCostSort(actor, query));
     return { ...page, items: page.items.map((product) => maskProduct(actor, product)) };

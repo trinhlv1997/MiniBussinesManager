@@ -310,6 +310,7 @@ const SECTIONS: Section[] = [
           <li>Có thể gõ giá khác cho một dòng. Muốn quay về giá theo hạng, xoá trống ô đơn giá.</li>
           <li><B>Lưu và xác nhận</B> để trừ tồn kho. Không đủ hàng thì hệ thống báo lỗi và không trừ gì cả.</li>
         </Steps>
+        <Note>Tài khoản <B>Nhân viên</B> không xuất kho được cho khách <B>NPP (VIP)</B>: khách loại này không hiện trong ô chọn người nhận.</Note>
         <H3>Điều chỉnh (kiểm kê, hàng hỏng, thất lạc)</H3>
         <Steps>
           <li>Bấm <B>Điều chỉnh</B>, nhập <B>Lý do điều chỉnh</B> (bắt buộc).</li>
