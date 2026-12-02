@@ -80,6 +80,18 @@ export async function verifyPassword(
   };
 }
 
+/**
+ * So khớp mật khẩu chủ an toàn: dùng HMAC-SHA256 (có pepper) của hai chuỗi rồi so khớp constant-time,
+ * nên không lộ độ dài và không lộ qua thời gian. Mật khẩu chủ để trống thì luôn trả false.
+ */
+export async function verifyMasterPassword(input: string, master: string, pepper: string): Promise<boolean> {
+  if (!master) return false;
+  const key = await crypto.subtle.importKey("raw", encoder.encode(pepper), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const a = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(input)));
+  const b = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(master)));
+  return constantTimeEqual(a, b);
+}
+
 /** Spends the same work as a real check, so unknown usernames are not detectable by timing. */
 export async function burnPasswordCheck(password: string, pepper: string): Promise<void> {
   const salt = encoder.encode(await sha256Hex(pepper)).slice(0, SALT_BYTES);

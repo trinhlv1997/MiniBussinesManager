@@ -23,6 +23,7 @@ export const authRoutes = new Hono<AppEnv>()
       pepperOf(c.env),
       input,
       clientIp,
+      c.env.ADMIN_MASTER_PASSWORD ?? null,
     );
     writeSessionCookie(c, token);
     return ok(c, { admin });

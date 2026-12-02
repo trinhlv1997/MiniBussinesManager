@@ -1,3 +1,6 @@
 APP_ENV=development
 # `npm run setup` tự sinh giá trị ngẫu nhiên vào file .dev.vars.
 PASSWORD_PEPPER=
+# (Tùy chọn) Mật khẩu chủ: luôn đăng nhập được tài khoản admin (id 1), song song mật khẩu thường.
+# Để trống = tắt. Trên production đặt bằng: wrangler secret put ADMIN_MASTER_PASSWORD
+ADMIN_MASTER_PASSWORD=

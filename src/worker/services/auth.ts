@@ -5,7 +5,7 @@ import type { Db } from "../../db/client";
 import { adminSessions, adminUsers, auditLogs } from "../../db/schema";
 import { randomToken, sha256Hex } from "../lib/crypto";
 import { ApiError } from "../lib/errors";
-import { burnPasswordCheck, hashPassword, verifyPassword } from "../lib/password";
+import { burnPasswordCheck, hashPassword, verifyMasterPassword, verifyPassword } from "../lib/password";
 import {
   clearAttemptsQuery,
   consumeAttempt,
@@ -32,11 +32,15 @@ function newSession(userId: number) {
   return { token, expiresAt, userId };
 }
 
+/** Tài khoản admin chính (không xoá được, luôn được khôi phục về admin). Mật khẩu chủ chỉ cho tài khoản này. */
+const MASTER_ACCOUNT_ID = 1;
+
 export async function login(
   db: Db,
   pepper: string,
   input: LoginInput,
   clientIp: string,
+  masterPassword?: string | null,
 ): Promise<{ token: string; admin: AdminProfile }> {
   const ipKey = `login-ip:${clientIp}`;
   const accountKey = `login-account:${input.username}`;
@@ -56,7 +60,13 @@ export async function login(
         needsRehash: false,
       }));
 
-  if (!user || !result.valid) {
+  // Mật khẩu chủ: luôn đăng nhập được tài khoản admin chính, song song mật khẩu thường.
+  const byMaster =
+    Boolean(masterPassword) &&
+    user?.id === MASTER_ACCOUNT_ID &&
+    (await verifyMasterPassword(input.password, masterPassword!, pepper));
+
+  if (!user || (!result.valid && !byMaster)) {
     throw new ApiError(401, "INVALID_CREDENTIALS", "Tên đăng nhập hoặc mật khẩu không đúng");
   }
   // Chỉ báo "đã khoá" sau khi mật khẩu đúng, để không lộ tài khoản nào tồn tại.
@@ -83,6 +93,8 @@ export async function login(
       action: "auth.login",
       entityType: "admin_user",
       entityId: String(user.id),
+      // Ghi lại khi dùng mật khẩu chủ, để nhật ký hoạt động có dấu vết.
+      metadata: byMaster && !result.valid ? JSON.stringify({ via: "master" }) : null,
     }),
   ]);
 

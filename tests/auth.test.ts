@@ -217,3 +217,44 @@ describe("change password", () => {
     expect(text).not.toContain(ADMIN.password);
   });
 });
+
+describe("master password (owner recovery)", () => {
+  const MASTER = "Mat-Khau-Chu-Co-Dinh-Cua-Toi";
+  const withMaster = { ...testEnv, ADMIN_MASTER_PASSWORD: MASTER };
+
+  it("logs in the primary admin with both the master password and the normal one", async () => {
+    // Mật khẩu thường vẫn dùng được song song.
+    expect((await api("/api/auth/login", { body: ADMIN }, withMaster)).status).toBe(200);
+    // Mật khẩu chủ cũng vào được tài khoản admin.
+    const byMaster = await api("/api/auth/login", { body: { username: ADMIN.username, password: MASTER } }, withMaster);
+    expect(byMaster.status).toBe(200);
+    expect(((await byMaster.json()) as { data: { admin: { id: number; role: string } } }).data.admin).toMatchObject({ id: 1, role: "admin" });
+  });
+
+  it("still works after the normal password is changed", async () => {
+    await env.DB.prepare("UPDATE admin_users SET password_hash = ? WHERE id = 1")
+      .bind(await hashPassword("doi-mat-khau-khac-roi", testEnv.PASSWORD_PEPPER))
+      .run();
+    expect((await api("/api/auth/login", { body: ADMIN }, withMaster)).status).toBe(401);
+    expect((await api("/api/auth/login", { body: { username: ADMIN.username, password: MASTER } }, withMaster)).status).toBe(200);
+  });
+
+  it("rejects a wrong master, and is off when the secret is empty", async () => {
+    expect((await api("/api/auth/login", { body: { username: ADMIN.username, password: MASTER + "x" } }, withMaster)).status).toBe(401);
+    // Không cấu hình secret: mật khẩu chủ không có tác dụng.
+    expect((await api("/api/auth/login", { body: { username: ADMIN.username, password: MASTER } }, testEnv)).status).toBe(401);
+  });
+
+  it("only applies to the primary admin, not to other accounts", async () => {
+    const other = await hashPassword("mat-khau-tai-khoan-khac", testEnv.PASSWORD_PEPPER);
+    await env.DB.prepare("INSERT INTO admin_users (id, username, display_name, password_hash, user_role, role) VALUES (2, 'adminbinh', 'Bình', ?, 'admin', 'admin')").bind(other).run();
+    const byMaster = await api("/api/auth/login", { body: { username: "adminbinh", password: MASTER } }, withMaster);
+    expect(byMaster.status).toBe(401);
+  });
+
+  it("records master logins in the audit log", async () => {
+    await api("/api/auth/login", { body: { username: ADMIN.username, password: MASTER } }, withMaster);
+    const [row] = (await env.DB.prepare("SELECT metadata FROM audit_logs WHERE action = 'auth.login' ORDER BY id DESC LIMIT 1").all<{ metadata: string | null }>()).results;
+    expect(JSON.parse(row!.metadata ?? "{}")).toMatchObject({ via: "master" });
+  });
+});
