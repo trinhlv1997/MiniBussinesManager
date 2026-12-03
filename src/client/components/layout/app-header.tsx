@@ -24,6 +24,7 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { ROLE_LABELS } from "@shared/permissions";
 import { useCan, useLogout, useSession } from "@/features/auth/use-auth";
+import { NotificationBell } from "@/features/notifications/notification-ui";
 import { useTheme } from "@/hooks/use-theme";
 
 function initialsOf(name: string) {
@@ -80,6 +81,7 @@ export function AppHeader() {
       <AppBreadcrumb />
 
       <div className="ml-auto flex items-center gap-1">
+        <NotificationBell />
         <Button variant="ghost" size="icon" aria-label={themeLabel} title={themeLabel} onClick={toggleTheme}>
           {theme === "dark" ? <Sun aria-hidden /> : <Moon aria-hidden />}
         </Button>

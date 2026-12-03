@@ -43,7 +43,9 @@ export default function TasksPage() {
   const { get, update } = useListParams();
   const { people } = useTaskPeople();
   const [dialog, setDialog] = useState<Dialog>(null);
-  const [onlyOverdue, setOnlyOverdue] = useState(false);
+  // Lưu trên URL để thông báo "quá hạn" mở thẳng đúng bộ lọc.
+  const onlyOverdue = get("overdue") === "1";
+  const setOnlyOverdue = (value: boolean) => update({ overdue: value ? "1" : undefined });
   // Trên điện thoại bộ lọc thu gọn sau nút "Bộ lọc" để bảng Kanban hiện ngay màn hình đầu.
   const [showFilters, setShowFilters] = useState(false);
 
@@ -118,8 +120,7 @@ export default function TasksPage() {
           <Button
             variant="ghost"
             onClick={() => {
-              setOnlyOverdue(false);
-              update({ q: undefined, assignee: undefined, status: undefined, priority: undefined, from: undefined, to: undefined });
+              update({ q: undefined, assignee: undefined, status: undefined, priority: undefined, from: undefined, to: undefined, overdue: undefined });
             }}
           >
             <X aria-hidden />

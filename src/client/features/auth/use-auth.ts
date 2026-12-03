@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AdminProfile } from "@shared/api";
 import { canAccess, type Module } from "@shared/permissions";
 import type { ChangePasswordInput, LoginInput } from "@shared/validation/auth";
+import { flagLoginNotifications } from "@/features/notifications/use-notifications";
 import { ApiClientError, apiRequest } from "@/lib/api";
 
 export const SESSION_KEY = ["auth", "session"] as const;
@@ -25,7 +26,10 @@ export function useLogin() {
   return useMutation({
     mutationFn: (input: LoginInput) =>
       apiRequest<{ admin: AdminProfile }>("/auth/login", { body: input }),
-    onSuccess: ({ admin }) => queryClient.setQueryData(SESSION_KEY, admin),
+    onSuccess: ({ admin }) => {
+      flagLoginNotifications();
+      queryClient.setQueryData(SESSION_KEY, admin);
+    },
   });
 }
 

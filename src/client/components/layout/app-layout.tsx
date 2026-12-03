@@ -4,6 +4,7 @@ import { ErrorState, PageSkeleton } from "@/components/common/states";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useSession } from "@/features/auth/use-auth";
+import { LoginNotificationsDialog } from "@/features/notifications/notification-ui";
 import { useSettings } from "@/features/settings/use-settings";
 import { AppHeader } from "./app-header";
 import { AppSidebar } from "./app-sidebar";
@@ -37,6 +38,7 @@ export function AppLayout() {
   return (
     <TooltipProvider delayDuration={200}>
       <DocumentTitle />
+      <LoginNotificationsDialog />
       {/* Tablet, laptop nhỏ (< 1280px): menu thu gọn thành biểu tượng để nội dung đủ rộng; bấm nút ở thanh trên để mở. */}
       <SidebarProvider defaultOpen={typeof window === "undefined" || window.innerWidth >= 1280}>
         <AppSidebar />

@@ -437,3 +437,20 @@ export type Strategy = {
   updatedBy: number | null;
   updatedAt: string;
 };
+
+/** Mức độ của thông báo: quyết định màu và thứ tự (nghiêm trọng lên trước). */
+export type NotificationTone = "danger" | "warning" | "info";
+
+/**
+ * Thông báo do hệ thống tự tổng hợp theo vai trò (không lưu DB, tính lại mỗi lần gọi).
+ * `id` ổn định theo loại thông báo; giao diện ghép `id` với `count` để biết đã xem hay chưa.
+ */
+export type AppNotification = {
+  id: string;
+  tone: NotificationTone;
+  title: string;
+  description: string;
+  count: number;
+  /** Đường dẫn màn hình chi tiết (trong app, không gồm base path). */
+  to: string;
+};
