@@ -30,7 +30,8 @@ function History({ entityType, entityId }: Props) {
             <li key={item.id} className="flex flex-wrap justify-between gap-x-3">
               <span>
                 {auditActionLabel(item.action)}
-                <span className="text-muted-foreground"> · {item.actorName ?? "—"}</span>
+                {/* Tài khoản không bao giờ bị xoá, nên thiếu người thao tác nghĩa là hệ thống sửa trực tiếp. */}
+                <span className="text-muted-foreground"> · {item.actorName ?? "Hệ thống"}</span>
               </span>
               <span className="text-muted-foreground tabular-nums">{formatDateTime(item.createdAt)}</span>
             </li>

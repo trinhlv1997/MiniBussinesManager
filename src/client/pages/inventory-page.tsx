@@ -258,6 +258,137 @@ function HistoryTab() {
   );
 }
 
+/**
+ * Tab "Phiếu xuất kho": chỉ phiếu xuất, cột theo nhu cầu bán hàng (khách, VAT, tổng thanh toán).
+ * Dùng chung API lịch sử giao dịch với `type=export`; bấm dòng mở chi tiết (xem trước / in phiếu).
+ */
+function ExportTab() {
+  const params = useListParams();
+  const [openId, setOpenId] = useState<number | null>(null);
+  const filters = {
+    search: params.get("search"),
+    status: params.get("status"),
+    from: params.get("from"),
+    to: params.get("to"),
+  };
+  const list = useResourceList<InventoryTransaction>("inventory", "/inventory/transactions", {
+    ...params.values,
+    type: "export",
+  });
+  const columns: Column<InventoryTransaction>[] = [
+    {
+      key: "code",
+      header: "Phiếu xuất",
+      cell: (row) => (
+        <div>
+          <p className="font-medium">{row.code}</p>
+          <p className="text-xs text-muted-foreground">{formatDate(row.transactionDate)}</p>
+        </div>
+      ),
+    },
+    {
+      key: "recipient",
+      header: "Khách hàng / người nhận",
+      cell: (row) =>
+        row.recipientName ? (
+          <div className="min-w-32">
+            <p>{row.recipientName}</p>
+            <p className="text-xs text-muted-foreground">
+              {row.recipientCode}
+              {row.employeeId !== null && " · Cấp phát nội bộ"}
+            </p>
+          </div>
+        ) : (
+          <span className="text-muted-foreground">Chưa chọn</span>
+        ),
+    },
+    {
+      key: "items",
+      header: "Hàng hoá",
+      className: "hidden md:table-cell",
+      cell: (row) => (
+        <span className="tabular-nums">
+          {formatNumber(row.lineCount)} sản phẩm · SL {formatNumber(row.totalQuantity)}
+        </span>
+      ),
+    },
+    {
+      key: "vat",
+      header: "VAT",
+      className: "hidden lg:table-cell",
+      cell: (row) =>
+        row.vatRate === null ? (
+          <span className="text-muted-foreground">Không</span>
+        ) : (
+          <span className="tabular-nums">
+            {vatLabel(row.vatRate)}
+            <span className="block text-xs text-muted-foreground">{formatVnd(row.vatAmount ?? 0)}</span>
+          </span>
+        ),
+    },
+    {
+      key: "total",
+      header: "Tổng thanh toán",
+      className: "text-right",
+      cell: (row) => (
+        <span className="tabular-nums">
+          <span className="font-semibold">{row.grandTotal === null ? "—" : formatVnd(row.grandTotal)}</span>
+          {row.vatRate !== null && row.totalAmount !== null && (
+            <span className="block text-xs text-muted-foreground">Tiền hàng {formatVnd(row.totalAmount)}</span>
+          )}
+        </span>
+      ),
+    },
+    { key: "status", header: "Trạng thái", cell: (row) => <DocumentStatusBadge status={row.status} /> },
+  ];
+
+  return (
+    <>
+      <Toolbar>
+        <SearchInput
+          placeholder="Tìm mã phiếu, khách hàng, tham chiếu"
+          value={filters.search}
+          onChange={(search) => params.update({ search })}
+        />
+        <FilterSelect
+          label="Lọc theo trạng thái"
+          allLabel="Tất cả trạng thái"
+          value={filters.status}
+          options={optionsFrom(TRANSACTION_STATUS_LABELS)}
+          onChange={(status) => params.update({ status })}
+        />
+        <div className="w-full sm:w-40">
+          <DatePicker label="Từ ngày" placeholder="Từ ngày" value={filters.from} onChange={(from) => params.update({ from })} />
+        </div>
+        <div className="w-full sm:w-40">
+          <DatePicker label="Đến ngày" placeholder="Đến ngày" value={filters.to} onChange={(to) => params.update({ to })} />
+        </div>
+        <ExportButton
+          path={`/inventory/transactions/export${toQueryString({ ...filters, type: "export" })}`}
+          fileName="phieu-xuat-kho"
+        />
+      </Toolbar>
+      {list.data && (
+        <p className="mb-2 text-sm text-muted-foreground">{formatNumber(list.data.pagination.total)} phiếu xuất kho</p>
+      )}
+      <DataTable
+        columns={columns}
+        rows={list.data?.items}
+        rowKey={(row) => row.id}
+        pagination={list.data?.pagination}
+        params={params}
+        isLoading={list.isPending}
+        error={list.error}
+        onRetry={() => list.refetch()}
+        onRowClick={(row) => setOpenId(row.id)}
+        emptyIcon={ArrowUpFromLine}
+        emptyTitle="Chưa có phiếu xuất kho phù hợp"
+      />
+      {openId && <DocumentDetailDialog id={openId} onClose={() => setOpenId(null)} />}
+    </>
+  );
+}
+
 export default function InventoryPage() {
   const params = useListParams();
   const [creating, setCreating] = useState<DocumentKind | null>(null);
@@ -307,12 +438,14 @@ export default function InventoryPage() {
           })
         }
       >
-        <TabsList className="mb-4">
+        <TabsList className="mb-4 max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="stock">Tồn kho</TabsTrigger>
+          <TabsTrigger value="exports">Phiếu xuất kho</TabsTrigger>
           <TabsTrigger value="history">Lịch sử giao dịch</TabsTrigger>
           <TabsTrigger value="alerts">Cảnh báo</TabsTrigger>
         </TabsList>
         <TabsContent value="stock"><StockTab /></TabsContent>
+        <TabsContent value="exports"><ExportTab /></TabsContent>
         <TabsContent value="history"><HistoryTab /></TabsContent>
         <TabsContent value="alerts" className="space-y-6">
           <AlertList status="out_of_stock" title="Hết hàng" />

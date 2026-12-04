@@ -33,6 +33,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   "inventory.confirm": "Xác nhận phiếu kho",
   "inventory.cancel": "Huỷ phiếu kho",
   "inventory.reverse": "Đảo ngược phiếu kho",
+  // Sửa dữ liệu trực tiếp trên DB theo yêu cầu (vd áp VAT cho phiếu đã xác nhận trước khi có tính năng VAT).
+  "inventory.vat_backfill": "Bổ sung thuế VAT cho phiếu",
   "settings.update": "Sửa thông tin công ty",
   "task.create": "Tạo công việc",
   "task.update": "Sửa công việc",

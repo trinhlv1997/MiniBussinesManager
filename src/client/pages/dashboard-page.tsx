@@ -181,7 +181,7 @@ export default function DashboardPage() {
               <StatCard loading={loading} tone={alertTone(data?.lowStock, "warning")} label="Sắp hết hàng" icon={TriangleAlert} value={number(data?.lowStock)} to={link("inventory", "/kho", { tab: "stock", stockStatus: "low_stock", status: "active" })} />
               <StatCard loading={loading} tone={alertTone(data?.outOfStock, "danger")} label="Hết hàng" icon={CircleOff} value={number(data?.outOfStock)} to={link("inventory", "/kho", { tab: "stock", stockStatus: "out_of_stock", status: "active" })} />
               <StatCard loading={loading} tone="import" label="Giao dịch nhập kho" icon={ArrowDownToLine} value={number(data?.importTransactions)} note={data?.inputVat ? `Trong khoảng đã chọn · VAT đầu vào ${formatVnd(data.inputVat)}` : "Trong khoảng đã chọn"} to={link("inventory", "/kho", { tab: "history", type: "import", status: "confirmed", from, to })} />
-              <StatCard loading={loading} tone="export" label="Giao dịch xuất kho" icon={ArrowUpFromLine} value={number(data?.exportTransactions)} note="Trong khoảng đã chọn" to={link("inventory", "/kho", { tab: "history", type: "export", status: "confirmed", from, to })} />
+              <StatCard loading={loading} tone="export" label="Giao dịch xuất kho" icon={ArrowUpFromLine} value={number(data?.exportTransactions)} note="Trong khoảng đã chọn" to={link("inventory", "/kho", { tab: "exports", status: "confirmed", from, to })} />
             </div>
           </div>
 
