@@ -59,7 +59,12 @@ const pricedLine = z.object({
   unitPrice: money.nullish().transform((value) => value ?? null),
 });
 
-export const importSchema = z.object({ ...documentBase, lines: linesOf(pricedLine) });
+export const importSchema = z.object({
+  ...documentBase,
+  /** Tick "Tính VAT": server lấy thuế suất trong Cài đặt và chốt vào phiếu. */
+  vat: z.boolean().default(false),
+  lines: linesOf(pricedLine),
+});
 
 const recipientId = idParam.nullish().transform((value) => value ?? null);
 

@@ -1,12 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { canImportStock } from "@shared/permissions";
 import { useSession } from "@/features/auth/use-auth";
-import { FileDown } from "lucide-react";
+import { Eye, FileDown } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { formatDate, formatDateTime, formatNumber, formatVnd } from "@shared/format";
 import type { InventoryTransactionDetail } from "@shared/types";
+import { vatLabel } from "@shared/vat";
 import { AppDialog, ConfirmDialog, DetailGrid } from "@/components/common/dialogs";
 import { ErrorState, PageSkeleton } from "@/components/common/states";
 import { DocumentStatusBadge, DocumentTypeBadge } from "@/components/common/status";
@@ -19,6 +20,7 @@ import { apiRequest } from "@/lib/api";
 import { refreshAfterChange, useResourceDetail } from "@/lib/resource";
 import { DocumentFormDialog, type DocumentKind } from "./document-form-dialog";
 import { canExportInvoice, downloadInvoicePdf } from "./invoice-pdf";
+import { InvoicePreviewDialog } from "./invoice-preview-dialog";
 import { RecordHistory } from "@/features/audit/record-history";
 import { useUserNames } from "@/features/users/use-user-names";
 
@@ -37,18 +39,28 @@ function RecipientLink({ document }: { document: InventoryTransactionDetail }) {
   );
 }
 
-function InvoiceButton({ document }: { document: InventoryTransactionDetail }) {
+function InvoiceButtons({ document }: { document: InventoryTransactionDetail }) {
   const settings = useSettings();
+  const [previewing, setPreviewing] = useState(false);
   const download = useMutation({
     mutationFn: () => downloadInvoicePdf(document, settings.data!),
     onSuccess: () => toast.success(`Đã tạo phiếu xuất kho bán hàng ${document.code}`),
     onError: (failure) => toast.error(failure.message || "Không tạo được phiếu PDF"),
   });
   return (
-    <Button variant="outline" disabled={!settings.data || download.isPending} onClick={() => download.mutate()}>
-      <FileDown aria-hidden />
-      {download.isPending ? "Đang tạo PDF..." : "In phiếu xuất kho (PDF)"}
-    </Button>
+    <>
+      <Button variant="outline" disabled={!settings.data} onClick={() => setPreviewing(true)}>
+        <Eye aria-hidden />
+        Xem trước phiếu
+      </Button>
+      <Button variant="outline" disabled={!settings.data || download.isPending} onClick={() => download.mutate()}>
+        <FileDown aria-hidden />
+        {download.isPending ? "Đang tạo PDF..." : "In phiếu xuất kho (PDF)"}
+      </Button>
+      {previewing && settings.data && (
+        <InvoicePreviewDialog document={document} company={settings.data} onClose={() => setPreviewing(false)} />
+      )}
+    </>
   );
 }
 
@@ -111,7 +123,7 @@ export function DocumentDetailDialog({ id, onClose }: { id: number; onClose: () 
         footer={
           data && (isDraft || canReverse || canInvoice) ? (
             <>
-              {canInvoice && <InvoiceButton document={data} />}
+              {canInvoice && <InvoiceButtons document={data} />}
               {isDraft && (
                 <>
                   <Button variant="outline" onClick={() => setPanel("cancel")}>Hủy phiếu</Button>
@@ -184,10 +196,20 @@ export function DocumentDetailDialog({ id, onClose }: { id: number; onClose: () 
             {data.totalAmount === null && (
               <p className="text-right text-xs text-muted-foreground">Đơn giá phiếu nhập là giá nhập, chỉ Quản lý và Quản trị viên xem được.</p>
             )}
-            {data.totalAmount !== null && data.totalAmount > 0 && (
+            {data.totalAmount !== null && data.totalAmount > 0 && data.vatRate === null && (
               <p className="text-right text-sm">
                 Tổng thành tiền: <span className="font-semibold tabular-nums">{formatVnd(data.totalAmount)}</span>
               </p>
+            )}
+            {data.totalAmount !== null && data.vatRate !== null && (
+              <dl className="ml-auto grid w-fit grid-cols-[auto_auto] gap-x-6 gap-y-1 text-sm tabular-nums">
+                <dt className="text-muted-foreground">Tiền hàng (chưa VAT)</dt>
+                <dd className="text-right">{formatVnd(data.totalAmount)}</dd>
+                <dt className="text-muted-foreground">{vatLabel(data.vatRate)}</dt>
+                <dd className="text-right">{formatVnd(data.vatAmount ?? 0)}</dd>
+                <dt className="font-medium">Tổng thanh toán</dt>
+                <dd className="text-right font-semibold">{formatVnd(data.grandTotal ?? 0)}</dd>
+              </dl>
             )}
             <RecordHistory entityType="inventory_transaction" entityId={data.id} />
             {panel === "reverse" && (

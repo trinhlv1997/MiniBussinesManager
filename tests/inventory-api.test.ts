@@ -198,6 +198,83 @@ describe("export recipients", () => {
   });
 });
 
+describe("VAT", () => {
+  const range = `from=${addDays(today, -6)}&to=${today}`;
+  const summary = () => read<DashboardSummary>(`/api/dashboard/summary?${range}`);
+  const setVat = (vatRate: number) =>
+    api("/api/settings", { method: "PUT", body: { companyName: "Cty", appName: "App", vatRate, vatDefault: false }, cookie });
+  const withVat = async (kind: "import" | "export", quantity: number, unitPrice: number, confirm = true) => {
+    const response = await post(`/api/inventory/${kind}`, { ...document(PEN, quantity, confirm, unitPrice), vat: true });
+    expect(response.status).toBe(201);
+    return dataOf<InventoryTransactionDetail>(response);
+  };
+
+  beforeEach(async () => {
+    expect((await setVat(10)).status).toBe(200);
+  });
+
+  it("adds VAT on top of the pre-tax amount and rounds to the dong", async () => {
+    const imported = await withVat("import", 3, 3333);
+    // 9.999 × 10% = 999,9 → 1.000
+    expect(imported).toMatchObject({ vatRate: 10, totalAmount: 9999, vatAmount: 1000, grandTotal: 10999 });
+    const plain = await create("import", PEN, 1);
+    expect(plain).toMatchObject({ vatRate: null, totalAmount: 3000, vatAmount: 0, grandTotal: 3000 });
+    const listed = await read<{ items: { id: number; grandTotal: number }[] }>("/api/inventory/transactions");
+    expect(listed.items.find((row) => row.id === imported.id)?.grandTotal).toBe(10999);
+  });
+
+  it("keeps the rate a document was written with when settings change", async () => {
+    const draft = await withVat("import", 1, 10000, false);
+    expect((await setVat(8)).status).toBe(200);
+    const body = { ...document(PEN, 1, true, 10000), vat: true };
+    const updated = await dataOf<InventoryTransactionDetail>(
+      await api(`/api/inventory/import/${draft.id}`, { method: "PUT", body, cookie }),
+    );
+    expect(updated).toMatchObject({ vatRate: 10, vatAmount: 1000 });
+    expect(await withVat("import", 1, 10000)).toMatchObject({ vatRate: 8, vatAmount: 800 });
+    const unticked = await dataOf<InventoryTransactionDetail>(
+      await api(`/api/inventory/import/${(await withVat("import", 1, 10000, false)).id}`, {
+        method: "PUT",
+        body: { ...document(PEN, 1, false, 10000), vat: false },
+        cookie,
+      }),
+    );
+    expect(unticked).toMatchObject({ vatRate: null, vatAmount: 0 });
+  });
+
+  it("counts revenue and profit including VAT and reports output and input VAT", async () => {
+    await withVat("import", 10, 3000);
+    const sold = await withVat("export", 4, 5000);
+    expect(sold).toMatchObject({ totalAmount: 20000, vatAmount: 2000, grandTotal: 22000 });
+    // Doanh thu = tổng thanh toán 22.000; giá vốn 4 × 3.000 = 12.000.
+    expect(await summary()).toMatchObject({ revenue: 22000, grossProfit: 10000, outputVat: 2000, inputVat: 3000 });
+    const plain = await create("export", PEN, 1);
+    expect(plain.grandTotal).toBe(5000);
+    expect(await summary()).toMatchObject({ revenue: 27000, grossProfit: 12000, salesDocuments: 2 });
+    const charts = await read<DashboardCharts>(`/api/dashboard/charts?${range}`);
+    expect(charts.sales.at(-1)).toEqual({ period: today, revenue: 27000, grossProfit: 12000 });
+    await post(`/api/inventory/transactions/${plain.id}/reverse`, { reason: "Trả hàng" });
+
+    // Đảo ngược phiếu bán thì không còn VAT đầu ra; phiếu đảo ngược mang cùng thuế suất.
+    await post(`/api/inventory/transactions/${sold.id}/reverse`, { reason: "Trả hàng" });
+    const { reversedBy } = await read<InventoryTransactionDetail>(`/api/inventory/transactions/${sold.id}`);
+    const reversal = await read<InventoryTransactionDetail>(`/api/inventory/transactions/${reversedBy!.id}`);
+    expect(reversal).toMatchObject({ type: "reversal", vatRate: 10, grandTotal: 22000 });
+    expect(await summary()).toMatchObject({ revenue: 0, outputVat: 0, inputVat: 3000 });
+  });
+
+  it("ignores VAT on adjustments", async () => {
+    const adjusted = await post("/api/inventory/adjust", {
+      transactionDate: today,
+      confirm: true,
+      reason: "Kiểm kê",
+      vat: true,
+      lines: [{ productId: PEN, delta: 2 }],
+    });
+    expect(await dataOf<InventoryTransactionDetail>(adjusted)).toMatchObject({ vatRate: null, vatAmount: 0 });
+  });
+});
+
 describe("revenue and gross profit", () => {
   const range = `from=${addDays(today, -6)}&to=${today}`;
   const summary = () => read<DashboardSummary>(`/api/dashboard/summary?${range}`);

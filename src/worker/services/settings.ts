@@ -19,6 +19,8 @@ const columns = {
   dateFormat: companySettings.dateFormat,
   currency: companySettings.currency,
   timezone: companySettings.timezone,
+  vatRate: companySettings.vatRate,
+  vatDefault: companySettings.vatDefault,
 };
 
 const DEFAULTS: CompanySettings = {
@@ -32,6 +34,8 @@ const DEFAULTS: CompanySettings = {
   dateFormat: "DD/MM/YYYY",
   currency: "VND",
   timezone: "Asia/Ho_Chi_Minh",
+  vatRate: 8,
+  vatDefault: false,
 };
 
 export async function getSettings(db: Db): Promise<CompanySettings> {

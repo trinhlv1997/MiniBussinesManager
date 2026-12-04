@@ -31,7 +31,8 @@ export function RecipientDocuments({ filter }: { filter: { customerId: number } 
               </Link>
               <p className="text-xs text-muted-foreground">
                 {formatDate(document.transactionDate)}
-                {document.totalAmount !== null && ` · ${formatVnd(document.totalAmount)}`}
+                {document.grandTotal !== null && ` · ${formatVnd(document.grandTotal)}`}
+                {document.vatRate !== null && ` (gồm VAT ${document.vatRate}%)`}
               </p>
             </div>
             <DocumentStatusBadge status={document.status} />

@@ -117,21 +117,51 @@ type SalesDay = { day: string; documents: number; revenue: number; cost: number 
  * Sales are confirmed exports that were not reversed. Exports to employees are internal
  * use, so they are not revenue. Exports without a recognised recipient predate the link
  * to customers and were recorded as sales.
+ * Doanh thu GỒM VAT (số tiền khách trả, quyết toán thuế làm riêng): tiền hàng + VAT của từng phiếu,
+ * VAT làm tròn theo phiếu giống phiếu in (shared/vat.ts). Giá vốn là giá nhập lúc xác nhận phiếu.
  */
 const salesQuery = (db: Db, range: DateRange) =>
   rawQuery<SalesDay>(db, sql`
-    SELECT t.transaction_date AS day,
-      COUNT(DISTINCT t.id) AS documents,
-      SUM(-i.quantity_delta * COALESCE(i.unit_price, 0)) AS revenue,
-      SUM(-i.quantity_delta * COALESCE(i.unit_cost, p.cost_price)) AS cost
-    FROM ${LEDGER_FROM}
-    WHERE t.status = 'confirmed' AND t.type = 'export' AND t.employee_id IS NULL
-      AND t.transaction_date BETWEEN ${range.from} AND ${range.to}
-      AND NOT EXISTS (
-        SELECT 1 FROM inventory_transactions r
-        WHERE r.reversal_of_id = t.id AND r.status = 'confirmed'
-      )
-    GROUP BY t.transaction_date`);
+    SELECT day, COUNT(*) AS documents,
+      SUM(subtotal + CASE WHEN vat_rate IS NULL THEN 0 ELSE (subtotal * vat_rate + 50) / 100 END) AS revenue,
+      SUM(cost) AS cost
+    FROM (
+      SELECT t.transaction_date AS day, t.vat_rate,
+        SUM(-i.quantity_delta * COALESCE(i.unit_price, 0)) AS subtotal,
+        SUM(-i.quantity_delta * COALESCE(i.unit_cost, p.cost_price)) AS cost
+      FROM ${LEDGER_FROM}
+      WHERE t.status = 'confirmed' AND t.type = 'export' AND t.employee_id IS NULL
+        AND t.transaction_date BETWEEN ${range.from} AND ${range.to}
+        AND NOT EXISTS (
+          SELECT 1 FROM inventory_transactions r
+          WHERE r.reversal_of_id = t.id AND r.status = 'confirmed'
+        )
+      GROUP BY t.id
+    )
+    GROUP BY day`);
+
+/**
+ * VAT trong khoảng ngày, tính theo từng phiếu (giống phiếu in ra): đầu ra trên phiếu bán (cùng điều kiện
+ * với salesQuery), đầu vào trên phiếu nhập. Phiếu đã bị đảo ngược không tính.
+ */
+const vatQuery = (db: Db, range: DateRange) =>
+  rawQuery<{ outputVat: number; inputVat: number }>(db, sql`
+    SELECT
+      COALESCE(SUM(CASE WHEN type = 'export' THEN (subtotal * vat_rate + 50) / 100 END), 0) AS outputVat,
+      COALESCE(SUM(CASE WHEN type = 'import' THEN (subtotal * vat_rate + 50) / 100 END), 0) AS inputVat
+    FROM (
+      SELECT t.type, t.vat_rate, SUM(ABS(i.quantity_delta) * COALESCE(i.unit_price, 0)) AS subtotal
+      FROM inventory_transactions t
+      JOIN inventory_transaction_items i ON i.transaction_id = t.id
+      WHERE t.status = 'confirmed' AND t.vat_rate IS NOT NULL
+        AND (t.type = 'import' OR (t.type = 'export' AND t.employee_id IS NULL))
+        AND t.transaction_date BETWEEN ${range.from} AND ${range.to}
+        AND NOT EXISTS (
+          SELECT 1 FROM inventory_transactions r
+          WHERE r.reversal_of_id = t.id AND r.status = 'confirmed'
+        )
+      GROUP BY t.id
+    )`);
 
 function buildSalesSeries(range: DateRange, rows: SalesDay[]): SalesPoint[] {
   const byPeriod = new Map<string, SalesPoint>();
@@ -236,8 +266,9 @@ export async function getDashboardSummary(db: Db, range: DateRange): Promise<Das
       GROUP BY t.id
       ORDER BY t.transaction_date DESC, t.id DESC LIMIT 8`),
     salesQuery(db, range),
+    vatQuery(db, range),
   ]);
-  const [people, stock, documents, low, out, newCustomers, recent, sales] = results as [
+  const [people, stock, documents, low, out, newCustomers, recent, sales, vat] = results as [
     { employees: number; customers: number }[],
     StockTotals[],
     { imports: number; exports: number }[],
@@ -246,6 +277,7 @@ export async function getDashboardSummary(db: Db, range: DateRange): Promise<Das
     DashboardSummary["newCustomers"],
     DashboardSummary["recentTransactions"],
     SalesDay[],
+    { outputVat: number; inputVat: number }[],
   ];
   const totals = stock[0]!;
   const sumSales = (key: "documents" | "revenue" | "cost") =>
@@ -263,6 +295,8 @@ export async function getDashboardSummary(db: Db, range: DateRange): Promise<Das
     revenue: sumSales("revenue"),
     grossProfit: sumSales("revenue") - sumSales("cost"),
     salesDocuments: sumSales("documents"),
+    outputVat: vat[0]!.outputVat,
+    inputVat: vat[0]!.inputVat,
     lowStockProducts: low,
     outOfStockProducts: out,
     newCustomers,

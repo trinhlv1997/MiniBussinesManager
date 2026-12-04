@@ -19,7 +19,7 @@ const hasCostAmounts = (type: InventoryTransaction["type"]) => type === "import"
 
 export function maskTransaction<T extends InventoryTransaction | InventoryTransactionDetail>(actor: Actor, document: T): T {
   if (canSeeCostPrice(actor.role) || !hasCostAmounts(document.type)) return document;
-  const masked = { ...document, totalAmount: null };
+  const masked = { ...document, totalAmount: null, vatAmount: null, grandTotal: null };
   if ("lines" in masked) masked.lines = masked.lines.map((line) => ({ ...line, unitPrice: null, amount: null }));
   return masked;
 }

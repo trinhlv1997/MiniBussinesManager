@@ -2,6 +2,7 @@ import { ArrowDownToLine, ArrowUpFromLine, Boxes, ClipboardList, SlidersHorizont
 import { canImportStock, canSeeCostPrice } from "@shared/permissions";
 import { useSession } from "@/features/auth/use-auth";
 import { useState } from "react";
+import { vatLabel } from "@shared/vat";
 import { formatDate, formatNumber, formatVnd } from "@shared/format";
 import {
   STOCK_STATUS_LABELS,
@@ -182,9 +183,18 @@ function HistoryTab() {
     },
     {
       key: "amount",
-      header: "Thành tiền",
+      header: "Tổng tiền",
       className: "hidden text-right lg:table-cell",
-      cell: (row) => <span className="tabular-nums">{row.totalAmount ? formatVnd(row.totalAmount) : "—"}</span>,
+      // Tổng thanh toán (đã gồm VAT nếu phiếu có tick VAT).
+      cell: (row) =>
+        row.grandTotal ? (
+          <span className="tabular-nums">
+            {formatVnd(row.grandTotal)}
+            {row.vatRate !== null && <span className="block text-xs text-muted-foreground">gồm {vatLabel(row.vatRate)}</span>}
+          </span>
+        ) : (
+          "—"
+        ),
     },
     {
       key: "recipient",

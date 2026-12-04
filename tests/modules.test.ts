@@ -433,14 +433,19 @@ describe("products and categories", () => {
 
 describe("settings", () => {
   it("saves company information and rejects unsafe logos", async () => {
-    const body = { companyName: "Công ty An Phát", appName: "An Phát", phone: "0901234567" };
+    const body = { companyName: "Công ty An Phát", appName: "An Phát", phone: "0901234567", vatRate: 8, vatDefault: true };
     expect((await send("/api/settings", "PUT", body)).status).toBe(200);
     expect(await read("/api/settings")).toMatchObject({
       companyName: "Công ty An Phát",
       appName: "An Phát",
       currency: "VND",
       timezone: "Asia/Ho_Chi_Minh",
+      vatRate: 8,
+      vatDefault: true,
     });
+    for (const vatRate of [-1, 101, 8.5, undefined]) {
+      expect((await send("/api/settings", "PUT", { ...body, vatRate })).status, String(vatRate)).toBe(422);
+    }
     const unsafe = { ...body, logo: "data:image/svg+xml;base64,PHN2Zz4=" };
     expect((await send("/api/settings", "PUT", unsafe)).status).toBe(422);
   });

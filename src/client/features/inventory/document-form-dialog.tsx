@@ -9,6 +9,7 @@ import type { CustomerTier } from "@shared/labels";
 import { priceForTier, priceLabelForTier, type TierPrices } from "@shared/pricing";
 import type { Customer, InventoryTransactionDetail, Product } from "@shared/types";
 import { MAX_DOCUMENT_LINES, adjustSchema, exportSchema, importSchema } from "@shared/validation/inventory";
+import { vatAmountOf, vatLabel } from "@shared/vat";
 import { FormDialog } from "@/components/common/dialogs";
 import { DateField, Field, NumberInput, TextareaField } from "@/components/common/form-controls";
 import { FormField } from "@/components/common/form-field";
@@ -16,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { apiRequest } from "@/lib/api";
 import { applyServerErrors } from "@/lib/form-errors";
+import { useSettings } from "@/features/settings/use-settings";
 import { refreshAfterChange, useResourceDetail } from "@/lib/resource";
 import { ProductCombobox } from "./product-combobox";
 import { RecipientPicker, type Recipient } from "./recipient-picker";
@@ -44,6 +46,7 @@ type DocumentValues = {
   employeeId: number | null;
   recipientLabel: string;
   confirm: boolean;
+  vat: boolean;
   reason: string;
   note: string;
   lines: LineValues[];
@@ -59,13 +62,15 @@ const TITLES: Record<DocumentKind, string> = {
 
 const EMPTY_LINE: LineValues = { productId: "", label: "", unit: "" };
 
-const initialValues = (document?: InventoryTransactionDetail): DocumentValues => ({
+const initialValues = (document: InventoryTransactionDetail | undefined, vatDefault: boolean): DocumentValues => ({
   transactionDate: document?.transactionDate ?? vnToday(),
   reference: document?.reference ?? "",
   customerId: document?.customerId ?? null,
   employeeId: document?.employeeId ?? null,
   recipientLabel: document?.recipientCode ? `${document.recipientCode} · ${document.recipientName}` : "",
   confirm: false,
+  // Phiếu nháp giữ lựa chọn VAT đã lưu; phiếu mới theo mặc định trong Cài đặt.
+  vat: document ? document.vatRate !== null : vatDefault,
   reason: document?.reason ?? "",
   note: document?.note ?? "",
   lines: document?.lines.map((line) => ({
@@ -90,11 +95,16 @@ export function DocumentFormDialog({
   const client = useQueryClient();
   const [formError, setFormError] = useState<string | null>(null);
   const isAdjust = kind === "adjust";
+  // Cài đặt đã được tải sẵn ở layout (tên app), nên có ngay khi mở form.
+  const settings = useSettings().data;
   const form = useForm<DocumentValues>({
     // Extra display fields are dropped by the schema before saving.
     resolver: zodResolver(SCHEMAS[kind] as never) as unknown as Resolver<DocumentValues>,
-    defaultValues: initialValues(document),
+    defaultValues: initialValues(document, settings?.vatDefault ?? false),
   });
+  const withVat = useWatch({ control: form.control, name: "vat" });
+  // Phiếu nháp đã chốt thuế suất thì giữ; chưa có thì dùng thuế suất hiện tại trong Cài đặt (giống server).
+  const vatRate = document?.vatRate ?? settings?.vatRate ?? 0;
   const lines = useFieldArray({ control: form.control, name: "lines" });
   const watched = useWatch({ control: form.control, name: "lines" });
   const recipientLabel = useWatch({ control: form.control, name: "recipientLabel" });
@@ -176,6 +186,7 @@ export function DocumentFormDialog({
     const price = line.unitPrice ?? line.defaultPrice ?? 0;
     return sum + (line.quantity ?? 0) * price;
   }, 0);
+  const vatAmount = withVat ? vatAmountOf(total, vatRate) : 0;
   const linesMessage = errors.lines?.message ?? errors.lines?.root?.message;
 
   return (
@@ -324,12 +335,45 @@ export function DocumentFormDialog({
             <Plus aria-hidden />
             Thêm dòng
           </Button>
-          {!isAdjust && (
+          {!isAdjust && !withVat && (
             <p className="text-sm">
               Thành tiền: <span className="font-semibold tabular-nums">{formatVnd(total)}</span>
             </p>
           )}
         </div>
+        {!isAdjust && (
+          <div className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-start sm:justify-between">
+            <Controller
+              control={form.control}
+              name="vat"
+              render={({ field }) => (
+                <div className="flex items-start gap-2.5">
+                  <input
+                    id="document-vat"
+                    type="checkbox"
+                    className="mt-0.5 size-4 accent-primary"
+                    checked={Boolean(field.value)}
+                    onChange={(event) => field.onChange(event.target.checked)}
+                  />
+                  <Label htmlFor="document-vat" className="block font-normal leading-snug">
+                    <span className="font-medium">Tính thuế {vatLabel(vatRate)}</span>
+                    <span className="block text-muted-foreground">Đơn giá là giá chưa thuế, VAT cộng thêm vào tổng.</span>
+                  </Label>
+                </div>
+              )}
+            />
+            {withVat && (
+              <dl className="grid shrink-0 grid-cols-[auto_auto] gap-x-4 gap-y-1 text-sm tabular-nums">
+                <dt className="text-muted-foreground">Tiền hàng</dt>
+                <dd className="text-right">{formatVnd(total)}</dd>
+                <dt className="text-muted-foreground">{vatLabel(vatRate)}</dt>
+                <dd className="text-right">{formatVnd(vatAmount)}</dd>
+                <dt className="font-medium">Tổng thanh toán</dt>
+                <dd className="text-right font-semibold">{formatVnd(total + vatAmount)}</dd>
+              </dl>
+            )}
+          </div>
+        )}
       </div>
       <TextareaField label="Ghi chú" error={errors.note} {...form.register("note")} />
     </FormDialog>

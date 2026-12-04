@@ -1,4 +1,4 @@
-import { aliasedTable, and, count, eq, exists, gte, inArray, lte, sql } from "drizzle-orm";
+import { type SQL, aliasedTable, and, count, eq, exists, gte, inArray, lte, sql } from "drizzle-orm";
 import { formatDate, vnToday } from "@shared/format";
 import { TRANSACTION_STATUS_LABELS, TRANSACTION_TYPE_LABELS, type CustomerTier, type TransactionType } from "@shared/labels";
 import { canSeeDistributorPrice, seesAllCustomers } from "@shared/permissions";
@@ -22,6 +22,7 @@ import {
 } from "../../db/schema";
 import type { ExportColumn } from "../lib/export";
 import { isCustomerVisible } from "./customers";
+import { getSettings } from "./settings";
 import { auditQuery, dbErrorText, matchSearch, notFound, pageOffset, runBatch, toPage } from "../lib/db";
 import { ApiError } from "../lib/errors";
 
@@ -34,7 +35,7 @@ type DocumentFields = Recipient & {
   note: string | null;
   reason: string | null;
 };
-type DocumentInput = DocumentFields & { lines: Line[]; confirm: boolean };
+type DocumentInput = DocumentFields & { lines: Line[]; confirm: boolean; vat: boolean };
 type ProductFacts = {
   id: number;
   name: string;
@@ -59,6 +60,11 @@ const LINES_PER_STATEMENT = 20;
 // Valid only inside a batch, which D1 runs as a single uninterrupted transaction.
 const NEWEST_ID = sql<number>`(SELECT MAX(id) FROM inventory_transactions)`;
 
+const subtotalSql = sql`COALESCE(SUM(ABS(${items.quantityDelta}) * ${items.unitPrice}), 0)`;
+/** Cùng công thức với vatAmountOf (shared/vat.ts): làm tròn đến đồng bằng phép chia số nguyên. */
+const vatAmountSql = (subtotal: SQL) =>
+  sql`CASE WHEN ${transactions.vatRate} IS NULL THEN 0 ELSE (${subtotal} * ${transactions.vatRate} + 50) / 100 END`;
+
 const summaryColumns = {
   id: transactions.id,
   code: transactions.code,
@@ -82,6 +88,9 @@ const summaryColumns = {
   lineCount: sql<number>`COUNT(${items.id})`,
   totalQuantity: sql<number>`COALESCE(SUM(ABS(${items.quantityDelta})), 0)`,
   totalAmount: sql<number>`COALESCE(SUM(ABS(${items.quantityDelta}) * ${items.unitPrice}), 0)`,
+  vatRate: transactions.vatRate,
+  vatAmount: sql<number>`${vatAmountSql(subtotalSql)}`,
+  grandTotal: sql<number>`${subtotalSql} + ${vatAmountSql(subtotalSql)}`,
 };
 
 const insufficientStock = (detail?: string) =>
@@ -242,7 +251,8 @@ const confirmSteps = (db: Db, actor: Actor, type: TransactionType, id: number | 
   confirmQuery(db, actor, eq(transactions.id, id)),
 ];
 
-const documentFields = (input: DocumentFields) => ({
+const documentFields = (input: DocumentFields & { vatRate: number | null }) => ({
+  vatRate: input.vatRate,
   transactionDate: input.transactionDate,
   reference: input.reference,
   customerId: input.customerId,
@@ -275,6 +285,7 @@ export const toDocument = {
   adjust: (input: AdjustInput): DocumentInput => ({
     ...input,
     ...NO_RECIPIENT,
+    vat: false,
     lines: input.lines.map((line) => ({
       productId: line.productId,
       quantityDelta: line.delta,
@@ -286,15 +297,24 @@ export const toDocument = {
 const nextDocumentCode = (type: TransactionType) =>
   sql<string>`${CODE_PREFIX[type]} || '-' || printf('%06d', COALESCE((SELECT MAX(id) FROM inventory_transactions), 0) + 1)`;
 
+/**
+ * Thuế suất chốt vào phiếu khi tick VAT: phiếu nháp đã có thuế suất thì giữ nguyên (đổi Cài đặt
+ * không làm đổi phiếu đang làm dở), chưa có thì lấy thuế suất hiện tại trong Cài đặt.
+ */
+async function vatRateFor(db: Db, type: DocumentType, input: DocumentInput, current: number | null = null) {
+  if (type === "adjust" || !input.vat) return null;
+  return current ?? (await getSettings(db)).vatRate;
+}
+
 export async function createDocument(db: Db, actor: Actor, type: DocumentType, input: DocumentInput) {
   await assertRecipientExists(db, input, actor);
-  const lines = await prepareLines(db, type, input);
+  const [lines, vatRate] = await Promise.all([prepareLines(db, type, input), vatRateFor(db, type, input)]);
   let results: unknown[] = [];
   try {
     results = await runBatch(db, [
       db
         .insert(transactions)
-        .values({ ...documentFields(input), code: nextDocumentCode(type), type, createdBy: actor.id, updatedBy: actor.id })
+        .values({ ...documentFields({ ...input, vatRate }), code: nextDocumentCode(type), type, createdBy: actor.id, updatedBy: actor.id })
         .returning({ id: transactions.id }),
       ...lineInserts(db, NEWEST_ID, lines),
       ...(input.confirm ? confirmSteps(db, actor, type, NEWEST_ID) : []),
@@ -315,6 +335,7 @@ async function findDraftHeader(db: Db, id: number) {
       status: transactions.status,
       customerId: transactions.customerId,
       employeeId: transactions.employeeId,
+      vatRate: transactions.vatRate,
     })
     .from(transactions)
     .where(eq(transactions.id, id))
@@ -334,13 +355,16 @@ export async function updateDraft(
   const header = await findDraftHeader(db, id);
   if (header.type !== type) throw notFound("Không tìm thấy phiếu kho");
   await assertRecipientExists(db, input, actor);
-  const lines = await prepareLines(db, type, input);
+  const [lines, vatRate] = await Promise.all([
+    prepareLines(db, type, input),
+    vatRateFor(db, type, input, header.vatRate),
+  ]);
 
   try {
     await runBatch(db, [
       db
         .update(transactions)
-        .set({ ...documentFields(input), updatedBy: actor.id })
+        .set({ ...documentFields({ ...input, vatRate }), updatedBy: actor.id })
         .where(and(eq(transactions.id, id), eq(transactions.status, "draft"))),
       db.delete(items).where(eq(items.transactionId, id)),
       ...lineInserts(db, id, lines),
@@ -420,6 +444,8 @@ export async function reverseTransaction(db: Db, actor: Actor, id: number, reaso
         code: nextDocumentCode("reversal"),
         type: "reversal",
         reversalOfId: id,
+        // Đảo ngược đúng số tiền của phiếu gốc, kể cả VAT.
+        vatRate: original.vatRate,
         transactionDate: vnToday(),
         reason,
         reference: original.code,
@@ -551,7 +577,10 @@ export const TRANSACTION_EXPORT: ExportColumn<InventoryTransaction>[] = [
   { header: "Ngày", value: (row) => formatDate(row.transactionDate) },
   { header: "Số dòng", value: (row) => row.lineCount },
   { header: "Tổng số lượng", value: (row) => row.totalQuantity },
-  { header: "Thành tiền (VND)", value: (row) => row.totalAmount },
+  { header: "Tiền hàng chưa VAT (VND)", value: (row) => row.totalAmount },
+  { header: "Thuế suất VAT (%)", value: (row) => row.vatRate },
+  { header: "Tiền VAT (VND)", value: (row) => row.vatAmount },
+  { header: "Tổng thanh toán (VND)", value: (row) => row.grandTotal },
   { header: "Mã người nhận", value: (row) => row.recipientCode },
   { header: "Người nhận", value: (row) => row.recipientName },
   { header: "Tham chiếu", value: (row) => row.reference },

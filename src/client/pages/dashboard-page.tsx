@@ -103,6 +103,12 @@ const alertTone = (count: number | undefined, tone: StatTone): StatTone => {
   return count > 0 ? tone : "success";
 };
 
+/** Doanh thu gồm VAT (quyết toán thuế làm riêng); VAT đầu ra hiện kèm để biết phần thuế trong đó. */
+function revenueNote({ salesDocuments, outputVat }: DashboardSummary) {
+  const documents = `${formatNumber(salesDocuments)} phiếu bán`;
+  return outputVat > 0 ? `${documents} · gồm VAT ${formatVnd(outputVat)}` : documents;
+}
+
 function profitNote({ revenue, grossProfit }: DashboardSummary) {
   if (revenue === 0) return "Chưa có doanh thu trong khoảng này";
   const margin = ((grossProfit / revenue) * 100).toLocaleString("vi-VN", { maximumFractionDigits: 1 });
@@ -148,7 +154,7 @@ export default function DashboardPage() {
                 label="Doanh thu"
                 icon={ReceiptText}
                 value={data ? formatVnd(data.revenue) : ""}
-                note={data ? `${formatNumber(data.salesDocuments)} phiếu bán trong khoảng đã chọn` : undefined}
+                note={data ? revenueNote(data) : undefined}
               />
               <StatCard
                 loading={loading}
@@ -164,7 +170,7 @@ export default function DashboardPage() {
                 label="Giá trị tồn kho"
                 icon={Coins}
                 value={data ? formatVnd(data.stockValue) : ""}
-                note="Tính theo giá nhập hiện tại"
+                note="Tính theo giá nhập hiện tại, chưa gồm VAT"
               />
             </div>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -174,7 +180,7 @@ export default function DashboardPage() {
               <StatCard loading={loading} tone="info" label="Tổng số lượng tồn" icon={Boxes} value={number(data?.stockQuantity)} to={link("inventory", "/kho", { tab: "stock" })} />
               <StatCard loading={loading} tone={alertTone(data?.lowStock, "warning")} label="Sắp hết hàng" icon={TriangleAlert} value={number(data?.lowStock)} to={link("inventory", "/kho", { tab: "stock", stockStatus: "low_stock", status: "active" })} />
               <StatCard loading={loading} tone={alertTone(data?.outOfStock, "danger")} label="Hết hàng" icon={CircleOff} value={number(data?.outOfStock)} to={link("inventory", "/kho", { tab: "stock", stockStatus: "out_of_stock", status: "active" })} />
-              <StatCard loading={loading} tone="import" label="Giao dịch nhập kho" icon={ArrowDownToLine} value={number(data?.importTransactions)} note="Trong khoảng đã chọn" to={link("inventory", "/kho", { tab: "history", type: "import", status: "confirmed", from, to })} />
+              <StatCard loading={loading} tone="import" label="Giao dịch nhập kho" icon={ArrowDownToLine} value={number(data?.importTransactions)} note={data?.inputVat ? `Trong khoảng đã chọn · VAT đầu vào ${formatVnd(data.inputVat)}` : "Trong khoảng đã chọn"} to={link("inventory", "/kho", { tab: "history", type: "import", status: "confirmed", from, to })} />
               <StatCard loading={loading} tone="export" label="Giao dịch xuất kho" icon={ArrowUpFromLine} value={number(data?.exportTransactions)} note="Trong khoảng đã chọn" to={link("inventory", "/kho", { tab: "history", type: "export", status: "confirmed", from, to })} />
             </div>
           </div>

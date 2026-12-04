@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import type { CompanySettings } from "@shared/types";
 import {
@@ -9,7 +9,7 @@ import {
   type SettingsFormValues,
   type SettingsInput,
 } from "@shared/validation/reports";
-import { ImageField } from "@/components/common/form-controls";
+import { Field, ImageField, NumberInput } from "@/components/common/form-controls";
 import { FormField } from "@/components/common/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,8 @@ export function CompanySettingsForm({ settings }: { settings: CompanySettings })
       email: settings.email ?? "",
       taxCode: settings.taxCode ?? "",
       appName: settings.appName,
+      vatRate: settings.vatRate,
+      vatDefault: settings.vatDefault,
     },
   });
   const { errors } = form.formState;
@@ -92,6 +94,53 @@ export function CompanySettingsForm({ settings }: { settings: CompanySettings })
               <Input value={value} disabled aria-label={label} />
             </div>
           ))}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Thuế VAT</CardTitle>
+          <CardDescription>
+            Áp dụng cho phiếu nhập kho và xuất kho có tick "Tính VAT". Đơn giá trên phiếu là giá chưa thuế, VAT cộng
+            thêm. Doanh thu và lợi nhuận tính gồm VAT (quyết toán thuế làm riêng). Đổi thuế suất chỉ áp dụng cho phiếu
+            lập sau đó.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2">
+          <Controller
+            control={form.control}
+            name="vatRate"
+            render={({ field }) => (
+              <Field label="Thuế suất VAT (%)" error={errors.vatRate} hint="Ví dụ 8 hoặc 10">
+                {({ id, invalid }) => (
+                  <NumberInput
+                    id={id}
+                    aria-invalid={invalid}
+                    value={field.value}
+                    onChange={field.onChange}
+                  />
+                )}
+              </Field>
+            )}
+          />
+          <Controller
+            control={form.control}
+            name="vatDefault"
+            render={({ field }) => (
+              <div className="flex items-start gap-2.5 rounded-lg border p-3 sm:self-end">
+                <input
+                  id="vat-default"
+                  type="checkbox"
+                  className="mt-0.5 size-4 accent-primary"
+                  checked={Boolean(field.value)}
+                  onChange={(event) => field.onChange(event.target.checked)}
+                />
+                <Label htmlFor="vat-default" className="block font-normal leading-snug">
+                  <span className="font-medium">Tick sẵn "Tính VAT" cho phiếu mới</span>
+                  <span className="block text-muted-foreground">Người lập phiếu vẫn bỏ tick được.</span>
+                </Label>
+              </div>
+            )}
+          />
         </CardContent>
       </Card>
       <Button type="submit" disabled={save.isPending}>

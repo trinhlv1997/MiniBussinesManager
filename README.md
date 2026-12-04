@@ -232,6 +232,8 @@ Các quy tắc nằm trong trigger của `migrations/0001_inventory_rules.sql` v
 - Số lượng và tiền phải là số nguyên.
 - Xóa là xóa hẳn bản ghi khỏi DB (không còn cờ `deleted_at`). Sản phẩm, khách hàng, nhân viên đã có trên phiếu kho thì không xóa được: sản phẩm chuyển sang ngừng kinh doanh, nhân viên chuyển sang nghỉ việc.
 
-Doanh thu là thành tiền của các phiếu xuất đã xác nhận, không tính phiếu đã đảo ngược và phiếu xuất cho nhân viên. Lợi nhuận gộp là doanh thu trừ giá vốn, với giá vốn là giá nhập của sản phẩm tại lúc xác nhận phiếu. Số này chưa trừ lương, mặt bằng và các chi phí khác.
+Thuế VAT là tuỳ chọn trên từng phiếu nhập / xuất (tick "Tính thuế VAT"). Đơn giá luôn là giá chưa thuế; tiền VAT = tiền hàng × thuế suất, làm tròn đến đồng (`src/shared/vat.ts`). Thuế suất lấy từ Cài đặt và được chốt vào phiếu (`inventory_transactions.vat_rate`, NULL = không VAT), nên đổi Cài đặt không làm đổi phiếu cũ; phiếu đảo ngược mang cùng thuế suất. Doanh thu và lợi nhuận gộp tính GỒM VAT (tổng thanh toán của phiếu bán; công ty quyết toán thuế riêng), còn giá vốn và giá trị tồn kho theo giá nhập của sản phẩm; Tổng quan hiện kèm VAT đầu ra và đầu vào để đối chiếu.
+
+Doanh thu là tổng thanh toán (gồm VAT nếu có) của các phiếu xuất đã xác nhận, không tính phiếu đã đảo ngược và phiếu xuất cho nhân viên. Lợi nhuận gộp là doanh thu trừ giá vốn, với giá vốn là giá nhập của sản phẩm tại lúc xác nhận phiếu. Số này chưa trừ lương, mặt bằng và các chi phí khác.
 
 Giá trị tồn kho được tính bằng số lượng tồn nhân với giá nhập hiện tại của sản phẩm. Vì vậy, khi đổi giá nhập, giá trị tồn và đường giá trị trong quá khứ trên biểu đồ đều tính theo giá mới. Phiếu đã đảo ngược không tính vào tổng nhập, tổng xuất.

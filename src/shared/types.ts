@@ -113,8 +113,14 @@ export type InventoryTransaction = {
   createdAt: string;
   lineCount: number;
   totalQuantity: number;
-  /** null khi phiếu có giá nhập mà tài khoản không được xem (Nhân viên). */
+  /** Tiền hàng (chưa thuế). null khi phiếu có giá nhập mà tài khoản không được xem (Nhân viên). */
   totalAmount: number | null;
+  /** Thuế suất VAT (%) chốt trên phiếu; null = không tính VAT. */
+  vatRate: number | null;
+  /** Tiền VAT (0 khi không tính VAT); null khi bị ẩn như totalAmount. */
+  vatAmount: number | null;
+  /** Tổng thanh toán = tiền hàng + VAT; null khi bị ẩn như totalAmount. */
+  grandTotal: number | null;
 };
 
 export type InventoryLine = {
@@ -145,6 +151,10 @@ export type CompanySettings = {
   dateFormat: string;
   currency: string;
   timezone: string;
+  /** Thuế suất VAT (%) dùng cho phiếu nhập / xuất có tick VAT. */
+  vatRate: number;
+  /** Phiếu mới có tick VAT sẵn. */
+  vatDefault: boolean;
 };
 
 export type StockAlertProduct = {
@@ -166,9 +176,13 @@ export type DashboardSummary = {
   outOfStock: number;
   importTransactions: number;
   exportTransactions: number;
+  /** Doanh thu gồm VAT (tổng thanh toán của phiếu bán). */
   revenue: number;
   grossProfit: number;
   salesDocuments: number;
+  /** VAT đầu ra (trên phiếu bán) và đầu vào (trên phiếu nhập) trong khoảng đã chọn. */
+  outputVat: number;
+  inputVat: number;
   lowStockProducts: StockAlertProduct[];
   outOfStockProducts: StockAlertProduct[];
   newCustomers: Pick<Customer, "id" | "code" | "name" | "type" | "createdAt">[];

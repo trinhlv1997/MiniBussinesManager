@@ -248,6 +248,11 @@ export const inventoryTransactions = sqliteTable(
     employeeId: integer("employee_id").references(() => employees.id, { onDelete: "restrict" }),
     reason: text("reason"),
     note: text("note"),
+    /**
+     * Thuế suất VAT (%) chốt lúc lập phiếu; NULL = phiếu không tính VAT. Đơn giá luôn là giá chưa thuế,
+     * tiền VAT = tổng tiền hàng × thuế suất, làm tròn đến đồng (shared/vat.ts).
+     */
+    vatRate: integer("vat_rate"),
     reversalOfId: integer("reversal_of_id")
       .unique()
       .references((): AnySQLiteColumn => inventoryTransactions.id, { onDelete: "restrict" }),
@@ -344,6 +349,10 @@ export const companySettings = sqliteTable(
     dateFormat: text("date_format").notNull().default("DD/MM/YYYY"),
     currency: text("currency").notNull().default("VND"),
     timezone: text("timezone").notNull().default("Asia/Ho_Chi_Minh"),
+    /** Thuế suất VAT (%) áp cho phiếu nhập / xuất có tick VAT. */
+    vatRate: integer("vat_rate").notNull().default(8),
+    /** Phiếu mới có tick VAT sẵn hay không. */
+    vatDefault: integer("vat_default", { mode: "boolean" }).notNull().default(false),
     ...timestamps,
   },
   (t) => [check("company_settings_single_row", sql`${t.id} = 1`)],

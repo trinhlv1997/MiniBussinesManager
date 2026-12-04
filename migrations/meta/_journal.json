@@ -141,6 +141,13 @@
       "when": 1796220636910,
       "tag": "0019_hard_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1796394168191,
+      "tag": "0020_vat",
+      "breakpoints": true
     }
   ]
 }

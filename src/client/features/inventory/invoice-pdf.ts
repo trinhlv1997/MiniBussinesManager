@@ -20,8 +20,6 @@ export function canExportInvoice(document: InventoryTransactionDetail): boolean 
 export const invoiceFileName = (document: Pick<InventoryTransactionDetail, "code">) =>
   `phieu-xuat-kho-${document.code}.pdf`;
 
-/** Thuế GTGT (VAT) 8%. */
-const VAT_RATE = 0.08;
 /** Số dòng tối thiểu của bảng hàng, các dòng thừa để trống như mẫu phiếu in sẵn. */
 const MIN_ROWS = 15;
 
@@ -78,9 +76,11 @@ export function buildInvoiceDefinition({ document, company, customer, logo }: In
   }));
   // Chỉ in phiếu xuất cho khách (luôn có thành tiền); `?? 0` cho kiểu dữ liệu chung có thể null.
   const total = document.totalAmount ?? 0;
-  // Thuế GTGT 8% (làm tròn đến đồng) và tổng tiền thanh toán gồm thuế.
-  const vat = Math.round(total * VAT_RATE);
-  const grandTotal = total + vat;
+  // VAT theo đúng phiếu (thuế suất chốt lúc lập phiếu, server đã tính); phiếu không tick VAT thì không có thuế.
+  const vatRate = document.vatRate;
+  const vat = document.vatAmount ?? 0;
+  const grandTotal = document.grandTotal ?? total + vat;
+  const vatRateText = vatRate === null ? "Không áp dụng" : `${vatRate.toLocaleString("vi-VN")}%`;
   const missingPrice = lines.some((line) => line.unitPrice === null);
   const customerName = customer?.name ?? document.recipientName ?? "";
   // Khách doanh nghiệp: "Người mua" là người liên hệ; khách cá nhân thì để trống như mẫu.
@@ -102,6 +102,11 @@ export function buildInvoiceDefinition({ document, company, customer, logo }: In
 
   const span6 = (cell: TableCell): TableCell[] => [{ ...(cell as object), colSpan: 6 } as TableCell, {}, {}, {}, {}, {}];
 
+  const vatRows: TableCell[][] =
+    vatRate === null
+      ? []
+      : [[...span6({ text: `Thuế GTGT (${vatRateText}):`, alignment: "right" }), { text: formatNumber(vat), alignment: "right" }]];
+
   const itemTable: Content = {
     table: {
       headerRows: 1,
@@ -112,7 +117,7 @@ export function buildInvoiceDefinition({ document, company, customer, logo }: In
         ...itemRows,
         ...padding,
         [...span6({ text: "Cộng tiền hàng:", alignment: "right" }), { text: formatNumber(total), alignment: "right" }],
-        [...span6({ text: "Thuế GTGT (8%):", alignment: "right" }), { text: formatNumber(vat), alignment: "right" }],
+        ...vatRows,
         [
           ...span6({ text: "Tổng cộng tiền thanh toán:", alignment: "right", bold: true, color: ORANGE }),
           { text: formatNumber(grandTotal), bold: true, alignment: "right", color: ORANGE },
@@ -202,7 +207,7 @@ export function buildInvoiceDefinition({ document, company, customer, logo }: In
             stack: [labelTable(
               [
                 ["Loại tiền", "VND", BLUE],
-                ["Thuế suất GTGT", "8%", BLUE],
+                ["Thuế suất GTGT", vatRateText, BLUE],
               ],
               88,
             )],
@@ -271,12 +276,21 @@ async function loadPdfMake() {
   return pdfMake;
 }
 
-export async function downloadInvoicePdf(document: InventoryTransactionDetail, company: CompanySettings): Promise<void> {
+async function createInvoicePdf(document: InventoryTransactionDetail, company: CompanySettings) {
   if (!canExportInvoice(document)) throw new Error("Chỉ in phiếu cho phiếu xuất đã xác nhận giao cho khách hàng.");
   const [customer, logo, pdfMake] = await Promise.all([
     apiRequest<CustomerDetail>(`/customers/${document.customerId}`).catch(() => null),
     logoForPdf(company.logo),
     loadPdfMake(),
   ]);
-  await pdfMake.createPdf(buildInvoiceDefinition({ document, company, customer, logo })).download(invoiceFileName(document));
+  return pdfMake.createPdf(buildInvoiceDefinition({ document, company, customer, logo }));
+}
+
+export async function downloadInvoicePdf(document: InventoryTransactionDetail, company: CompanySettings): Promise<void> {
+  await (await createInvoicePdf(document, company)).download(invoiceFileName(document));
+}
+
+/** Cùng nội dung với file tải về, trả về Blob để xem trước trong trình duyệt (không tải file). */
+export async function invoicePdfBlob(document: InventoryTransactionDetail, company: CompanySettings): Promise<Blob> {
+  return (await createInvoicePdf(document, company)).getBlob();
 }

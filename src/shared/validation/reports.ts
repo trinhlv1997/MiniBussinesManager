@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_VAT_RATE } from "../vat";
 import {
   dateRangeQuery,
   optionalEmail,
@@ -26,6 +27,12 @@ export const settingsSchema = z.object({
   email: optionalEmail,
   taxCode: optionalText(20),
   appName: requiredText("tên ứng dụng", 60),
+  vatRate: z
+    .number("Vui lòng nhập thuế suất VAT")
+    .int("Thuế suất VAT phải là số nguyên")
+    .min(0, "Thuế suất VAT không được âm")
+    .max(MAX_VAT_RATE, `Thuế suất VAT tối đa ${MAX_VAT_RATE}%`),
+  vatDefault: z.boolean().default(false),
 });
 
 export type ReportQuery = z.output<typeof reportQuery>;
