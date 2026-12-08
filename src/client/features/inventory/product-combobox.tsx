@@ -5,9 +5,10 @@ import type { Product } from "@shared/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useResourceList } from "@/lib/resource";
+import { LoadMoreRow } from "@/components/common/load-more-row";
+import { useInfiniteResourceList } from "@/lib/resource";
 
-/** Searches on the server, so it works however many products the company has. */
+/** Searches on the server and loads more as the list scrolls, so every product is reachable. */
 export function ProductCombobox({
   label,
   invalid,
@@ -25,9 +26,9 @@ export function ProductCombobox({
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const results = useResourceList<Product>("products", "/products", {
+  const results = useInfiniteResourceList<Product>("products", "/products", {
     search,
-    pageSize: 8,
+    pageSize: 20,
     sort: "name",
     dir: "asc",
     status: onlyActive ? "active" : undefined,
@@ -56,7 +57,7 @@ export function ProductCombobox({
           onChange={(event) => setSearch(event.target.value)}
         />
         <ul className="mt-2 max-h-64 overflow-y-auto">
-          {results.data?.items.map((product) => (
+          {results.items?.map((product) => (
             <li key={product.id}>
               <button
                 type="button"
@@ -73,7 +74,8 @@ export function ProductCombobox({
               </button>
             </li>
           ))}
-          {results.data?.items.length === 0 && (
+          <LoadMoreRow {...results} />
+          {results.items?.length === 0 && (
             <li className="px-2 py-3 text-center text-sm text-muted-foreground">Không tìm thấy sản phẩm</li>
           )}
         </ul>

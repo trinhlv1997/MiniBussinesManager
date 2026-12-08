@@ -20,7 +20,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { applyServerErrors } from "@/lib/form-errors";
 import { canSeeDistributorPrice } from "@shared/permissions";
 import { useCan, useSession } from "@/features/auth/use-auth";
-import { useResourceList, useSaveResource } from "@/lib/resource";
+import { LoadMoreRow } from "@/components/common/load-more-row";
+import { useInfiniteResourceList, useSaveResource } from "@/lib/resource";
 
 /** `tier` chỉ có khi người nhận là khách hàng; form phiếu xuất dùng nó để chọn giá bán. */
 export type Recipient = { customerId: number | null; employeeId: number | null; label: string; tier: CustomerTier | null };
@@ -31,18 +32,18 @@ const customerLabel = (customer: { code: string; name: string }) => `${customer.
 
 function useOptions(mode: Mode, search: string) {
   const isCustomer = mode === "customer";
-  const list = useResourceList<Customer | Employee>(
+  const list = useInfiniteResourceList<Customer | Employee>(
     isCustomer ? "customers" : "employees",
     isCustomer ? "/customers" : "/employees",
     {
       search,
-      pageSize: 8,
+      pageSize: 20,
       sort: isCustomer ? "name" : "fullName",
       dir: "asc",
       status: isCustomer ? undefined : "active",
     },
   );
-  const options = list.data?.items.map((row): Option =>
+  const options = list.items?.map((row): Option =>
     "fullName" in row
       ? { id: row.id, code: row.code, name: row.fullName, detail: row.position, tier: null }
       : {
@@ -53,7 +54,7 @@ function useOptions(mode: Mode, search: string) {
           tier: row.tier,
         },
   );
-  return { options, isPlaceholder: list.isPlaceholderData };
+  return { options, isPlaceholder: list.isPlaceholderData, list };
 }
 
 /** Rendered in a portal, so it cannot be a nested form of the document form. */
@@ -133,7 +134,7 @@ export function RecipientPicker({
   const [mode, setMode] = useState<Mode>(isEmployee && can("employees") ? "employee" : "customer");
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
-  const { options: rawOptions, isPlaceholder } = useOptions(mode, search);
+  const { options: rawOptions, isPlaceholder, list } = useOptions(mode, search);
   const options = hideVip ? rawOptions?.filter((option) => option.tier !== "vip") : rawOptions;
 
   const typed = search.trim();
@@ -224,7 +225,8 @@ export function RecipientPicker({
                   </button>
                 </li>
               ))}
-              {options?.length === 0 && (
+              <LoadMoreRow {...list} />
+              {options?.length === 0 && !list.hasNextPage && (
                 <li className="px-2 py-3 text-center text-sm text-muted-foreground">
                   {mode === "customer" ? "Không tìm thấy khách hàng" : "Không tìm thấy nhân viên đang làm việc"}
                 </li>

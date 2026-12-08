@@ -1,5 +1,6 @@
 import {
   keepPreviousData,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -32,6 +33,24 @@ export function useResourceList<T>(key: string, path: string, params: QueryParam
     queryFn: () => apiRequest<Paginated<T>>(`${path}${toQueryString(params)}`),
     placeholderData: keepPreviousData,
   });
+}
+
+/**
+ * Same list endpoint as `useResourceList`, but pages are appended as the user scrolls
+ * (pickers in popovers). The key still starts with `key`, so `refreshAfterChange` refreshes it.
+ */
+export function useInfiniteResourceList<T>(key: string, path: string, params: QueryParams) {
+  const query = useInfiniteQuery({
+    queryKey: [key, "list", path, "infinite", params],
+    queryFn: ({ pageParam }) =>
+      apiRequest<Paginated<T>>(`${path}${toQueryString({ ...params, page: pageParam })}`),
+    initialPageParam: 1,
+    getNextPageParam: ({ pagination }) =>
+      pagination.page < pagination.totalPages ? pagination.page + 1 : undefined,
+    placeholderData: keepPreviousData,
+  });
+  const items = query.data?.pages.flatMap((page) => page.items);
+  return { ...query, items };
 }
 
 export function useResourceDetail<T>(key: string, path: string, id: number | null | undefined) {
