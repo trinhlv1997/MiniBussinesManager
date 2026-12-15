@@ -34,6 +34,8 @@ type DataTableProps<T> = {
   error?: Error | null;
   onRetry?: () => void;
   onRowClick?: (row: T) => void;
+  /** Tô màu từng dòng (vd theo trạng thái), áp cho cả dòng bảng và thẻ trên điện thoại. */
+  rowClassName?: (row: T) => string | undefined;
   emptyIcon?: LucideIcon;
   emptyTitle?: string;
   emptyDescription?: string;
@@ -49,6 +51,7 @@ export function DataTable<T>({
   error,
   onRetry,
   onRowClick,
+  rowClassName,
   emptyIcon = Inbox,
   emptyTitle = "Chưa có dữ liệu",
   emptyDescription = "Không có bản ghi nào phù hợp với bộ lọc hiện tại.",
@@ -83,7 +86,7 @@ export function DataTable<T>({
             : rows.map((row) => (
                 <li
                   key={rowKey(row)}
-                  className={cn("p-3", onRowClick && "cursor-pointer active:bg-muted/60")}
+                  className={cn("p-3", onRowClick && "cursor-pointer active:bg-muted/60", rowClassName?.(row))}
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
                 >
                   <div className="flex items-start gap-2">
@@ -133,7 +136,7 @@ export function DataTable<T>({
               : rows.map((row) => (
                   <TableRow
                     key={rowKey(row)}
-                    className={onRowClick ? "cursor-pointer" : undefined}
+                    className={cn(onRowClick && "cursor-pointer", rowClassName?.(row))}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
                   >
                     {columns.map((column) => (

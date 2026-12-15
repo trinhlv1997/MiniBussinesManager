@@ -155,3 +155,30 @@ export async function resetUserPassword(db: Db, pepper: string, actor: Actor, id
     auditQuery(db, actor.id, "user.password_reset", "admin_user", String(id), { code: existing.username }),
   ]);
 }
+
+const DELETE_BLOCKED: Record<string, string> = {
+  USER_IS_ADMIN: "Không thể xoá tài khoản Admin. Hãy hạ vai trò hoặc khoá tài khoản.",
+  USER_HAS_INVENTORY_HISTORY: "Tài khoản đã thao tác trên phiếu kho nên không thể xoá. Hãy khoá tài khoản.",
+  USER_HAS_TASKS: "Tài khoản đang được giao công việc nên không thể xoá. Hãy giao lại công việc hoặc khoá tài khoản.",
+};
+
+/**
+ * Xoá hẳn một tài khoản không phải Admin. Phiên đăng nhập và thành viên nhóm xoá theo (CASCADE);
+ * người tạo / sửa trên các bản ghi khác về trống (SET NULL). Trigger trg_admin_users_delete_guard
+ * chặn Admin, tài khoản có lịch sử phiếu kho và tài khoản đang nhận công việc.
+ */
+export async function deleteUser(db: Db, actor: Actor, id: number) {
+  const existing = await findUser(db, id);
+  if (existing.role === "admin") throw new ApiError(409, "USER_IS_ADMIN", DELETE_BLOCKED.USER_IS_ADMIN!);
+  try {
+    await runBatch(db, [
+      db.delete(adminUsers).where(eq(adminUsers.id, id)),
+      auditQuery(db, actor.id, "user.delete", "admin_user", String(id), { code: existing.username }),
+    ]);
+  } catch (error) {
+    const text = dbErrorText(error);
+    const code = Object.keys(DELETE_BLOCKED).find((key) => text.includes(key));
+    if (code) throw new ApiError(409, code, DELETE_BLOCKED[code]!);
+    throw error;
+  }
+}

@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { DEFAULT_LEAD_FOLLOW_UP_DAYS } from "@shared/leads";
 import type { CompanySettings } from "@shared/types";
 import type { SettingsInput } from "@shared/validation/reports";
 import type { Db } from "../../db/client";
@@ -21,6 +22,7 @@ const columns = {
   timezone: companySettings.timezone,
   vatRate: companySettings.vatRate,
   vatDefault: companySettings.vatDefault,
+  leadFollowUpDays: companySettings.leadFollowUpDays,
 };
 
 const DEFAULTS: CompanySettings = {
@@ -36,6 +38,7 @@ const DEFAULTS: CompanySettings = {
   timezone: "Asia/Ho_Chi_Minh",
   vatRate: 8,
   vatDefault: false,
+  leadFollowUpDays: DEFAULT_LEAD_FOLLOW_UP_DAYS,
 };
 
 export async function getSettings(db: Db): Promise<CompanySettings> {

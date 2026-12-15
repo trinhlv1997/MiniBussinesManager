@@ -22,6 +22,7 @@ import {
   queryDate,
   queryEnum,
   queryId,
+  queryText,
   requiredText,
   sortQuery,
 } from "./common";
@@ -123,6 +124,10 @@ export const productListQuery = z.object({
     "createdAt",
   ),
 });
+
+/** Bảng giá PDF dùng cùng bộ lọc tìm kiếm / danh mục của màn Sản phẩm; luôn chỉ lấy hàng đang kinh doanh. */
+export const priceListQuery = z.object({ search: queryText, categoryId: queryId });
+export type PriceListQuery = z.output<typeof priceListQuery>;
 
 export type EmployeeInput = z.output<typeof employeeSchema>;
 export type EmployeeFormValues = z.input<typeof employeeSchema>;

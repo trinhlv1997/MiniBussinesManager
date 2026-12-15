@@ -21,7 +21,8 @@ import { useResourceDetail, useSaveResource } from "@/lib/resource";
 import { RecordHistory } from "@/features/audit/record-history";
 import { useAuthorshipItems } from "@/features/users/use-user-names";
 import { useSession } from "@/features/auth/use-auth";
-import { canSeeDistributorPrice } from "@shared/permissions";
+import { canAccess, canSeeDistributorPrice } from "@shared/permissions";
+import { ProductPackagingSection } from "./product-packaging";
 
 export const PRODUCTS = { key: "products", path: "/products" };
 export const CATEGORIES = { key: "product-categories", path: "/product-categories" };
@@ -180,6 +181,7 @@ export function ProductDetailDialog({ id, onClose }: { id: number; onClose: () =
               ...authorship(data),
             ]}
           />
+          {canAccess(me?.role, "packaging") && <ProductPackagingSection product={data} />}
           <RecordHistory entityType="product" entityId={data.id} />
           {data.hasHistory && (
             <p className="text-sm text-muted-foreground">

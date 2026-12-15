@@ -23,6 +23,8 @@ export const leadSchema = z.object({
 export const leadListQuery = z.object({
   ...pageQuery,
   status: queryEnum(LEAD_STATUSES),
+  /** "1" = chỉ khách Cần xử lý: đang chăm sóc quá số ngày trong Cài đặt kể từ ngày bắt đầu CS. */
+  overdue: queryEnum(["1"]),
   potential: queryEnum(LEAD_POTENTIALS),
   tier: queryEnum(CUSTOMER_TIERS),
   source: queryEnum(LEAD_SOURCES),

@@ -1,7 +1,7 @@
 import { and, asc, count, desc, eq, getTableColumns, gte, inArray, lte, ne, or, sql } from "drizzle-orm";
 import { formatDate, formatDateTime, vnToday } from "@shared/format";
 import { CUSTOMER_TIER_LABELS, type CustomerType } from "@shared/labels";
-import { LEAD_POTENTIAL_LABELS, LEAD_SOURCE_LABELS, LEAD_STATUS_LABELS, isLeadOpen, leadOpenStatus } from "@shared/leads";
+import { LEAD_POTENTIAL_LABELS, LEAD_SOURCE_LABELS, LEAD_STATUS_LABELS, isLeadOpen, leadOpenStatus, leadOverdueCutoff } from "@shared/leads";
 import { canAssignTier, managesAllLeads } from "@shared/permissions";
 import { toSearchText } from "@shared/text";
 import type { Lead, LeadSummary } from "@shared/types";
@@ -10,6 +10,7 @@ import type { Db } from "../../db/client";
 import { customers, employees, leads } from "../../db/schema";
 import type { Actor } from "../env";
 import { ApiError } from "../lib/errors";
+import { getSettings } from "./settings";
 import type { ExportColumn } from "../lib/export";
 import { auditQuery, dbErrorText, matchSearch, nextCode, notFound, omit, pageOffset, runBatch, toPage } from "../lib/db";
 
@@ -45,6 +46,12 @@ function visibleTo(actor: Actor) {
   return or(eq(leads.createdBy, actor.id), actor.employeeId ? eq(leads.picEmployeeId, actor.employeeId) : undefined);
 }
 
+/** Khách Cần xử lý: đang chăm sóc, ngày bắt đầu CS đã quá số ngày trong Cài đặt (cùng mốc với isLeadOverdue). */
+async function overdueWhere(db: Db) {
+  const { leadFollowUpDays } = await getSettings(db);
+  return and(eq(leads.status, "caring"), lte(leads.startDate, leadOverdueCutoff(vnToday(), leadFollowUpDays)));
+}
+
 const baseQuery = (db: Db) =>
   db.select(columns).from(leads).leftJoin(employees, picJoin).leftJoin(customers, customerJoin);
 
@@ -52,6 +59,7 @@ export async function listLeads(db: Db, query: LeadListQuery, actor: Actor) {
   const where = and(
     visibleTo(actor),
     query.status ? eq(leads.status, query.status) : undefined,
+    query.overdue ? await overdueWhere(db) : undefined,
     query.potential ? eq(leads.potential, query.potential) : undefined,
     query.tier ? eq(leads.tier, query.tier) : undefined,
     query.source ? eq(leads.source, query.source) : undefined,
@@ -70,12 +78,11 @@ export async function listLeads(db: Db, query: LeadListQuery, actor: Actor) {
 
 /** Số khách theo trạng thái trong phạm vi người xem (thẻ tóm tắt và tỷ lệ chuyển đổi). */
 export async function leadSummary(db: Db, actor: Actor): Promise<LeadSummary> {
-  const rows = await db
-    .select({ status: leads.status, total: count() })
-    .from(leads)
-    .where(and(visibleTo(actor)))
-    .groupBy(leads.status);
-  const summary: LeadSummary = { new: 0, caring: 0, converted: 0, lost: 0 };
+  const [rows, overdue] = await db.batch([
+    db.select({ status: leads.status, total: count() }).from(leads).where(and(visibleTo(actor))).groupBy(leads.status),
+    db.select({ total: count() }).from(leads).where(and(visibleTo(actor), await overdueWhere(db))),
+  ]);
+  const summary: LeadSummary = { new: 0, caring: 0, converted: 0, lost: 0, overdue: overdue[0]?.total ?? 0 };
   for (const row of rows) summary[row.status] = row.total;
   return summary;
 }

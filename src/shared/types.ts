@@ -2,6 +2,8 @@ import type { StrategyColor, StrategyIcon } from "./strategy";
 import type { LeadPotential, LeadSource, LeadStatus } from "./leads";
 import type { TaskHistoryField, TaskPriority, TaskStatus } from "./tasks";
 import type { Role } from "./permissions";
+import type { PackagingMovementType } from "./packaging";
+import type { CashbookType, PaymentMethod } from "./cashbook";
 import type {
   CustomerTier,
   CustomerType,
@@ -92,6 +94,107 @@ export type Product = {
 };
 export type ProductDetail = Product & { image: string | null; hasHistory: boolean };
 
+/** Bao bì. `unitCost` null với tài khoản không được xem giá nhập (Nhân viên). */
+export type PackagingItem = {
+  id: number;
+  code: string;
+  name: string;
+  unit: string;
+  unitCost: number | null;
+  supplier: string | null;
+  minStock: number;
+  quantity: number;
+  stockStatus: StockStatus;
+  note: string | null;
+  /** Số sản phẩm có bao bì này trong định mức. */
+  productCount: number;
+  createdBy: number | null;
+  updatedBy: number | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** Sản phẩm dùng bao bì này và số lượng cho 1 đơn vị sản phẩm. */
+export type PackagingUsage = { productId: number; sku: string; name: string; unit: string; quantity: number };
+export type PackagingDetail = PackagingItem & { products: PackagingUsage[]; hasHistory: boolean };
+
+export type PackagingMovement = {
+  id: number;
+  itemId: number;
+  type: PackagingMovementType;
+  quantityDelta: number;
+  balanceAfter: number;
+  /** Đơn giá nhập; null khi không phải phiếu nhập hoặc người xem không được xem giá. */
+  unitCost: number | null;
+  movementDate: string;
+  note: string | null;
+  createdBy: number | null;
+  createdAt: string;
+};
+
+/** Một dòng định mức bao bì của sản phẩm. `unitCost` / `cost` null với Nhân viên. */
+export type ProductPackagingLine = {
+  itemId: number;
+  code: string;
+  name: string;
+  unit: string;
+  quantity: number;
+  unitCost: number | null;
+  /** quantity × unitCost (VND, làm tròn). */
+  cost: number | null;
+};
+export type ProductPackaging = {
+  lines: ProductPackagingLine[];
+  /** Tổng chi phí bao bì cho 1 đơn vị sản phẩm; null với Nhân viên. */
+  totalCost: number | null;
+};
+
+export type CashbookCategory = {
+  id: number;
+  type: CashbookType;
+  name: string;
+  /** Số khoản thu / chi đã ghi vào danh mục (có thì không xoá được). */
+  entryCount: number;
+};
+
+export type CashbookEntry = {
+  id: number;
+  type: CashbookType;
+  categoryId: number;
+  categoryName: string;
+  amount: number;
+  entryDate: string;
+  paymentMethod: PaymentMethod;
+  note: string | null;
+  createdBy: number | null;
+  updatedBy: number | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** Tổng thu / chi trong kỳ và theo từng danh mục (danh mục không có khoản nào thì bỏ). */
+export type CashbookSummary = {
+  income: number;
+  expense: number;
+  /** income - expense */
+  balance: number;
+  byCategory: { categoryId: number; name: string; type: CashbookType; total: number; count: number }[];
+};
+
+/** Một dòng bảng giá PDF: sản phẩm đang kinh doanh, giá đã quy đổi (để trống giá đại lý / NPP = giá lẻ). */
+export type PriceListItem = {
+  id: number;
+  sku: string;
+  name: string;
+  unit: string;
+  brand: string | null;
+  categoryName: string;
+  retailPrice: number;
+  dealerPrice: number;
+  /** null khi tài khoản không được xem giá NPP (Nhân viên). */
+  distributorPrice: number | null;
+};
+
 export type InventoryTransaction = {
   id: number;
   code: string;
@@ -155,6 +258,8 @@ export type CompanySettings = {
   vatRate: number;
   /** Phiếu mới có tick VAT sẵn. */
   vatDefault: boolean;
+  /** Khách tiềm năng đang chăm sóc quá số ngày này kể từ ngày bắt đầu CS thì báo "Cần xử lý". */
+  leadFollowUpDays: number;
 };
 
 export type StockAlertProduct = {
@@ -410,7 +515,8 @@ export type Lead = {
   updatedAt: string;
 };
 
-export type LeadSummary = Record<LeadStatus, number>;
+/** Số khách theo trạng thái, kèm `overdue` = số khách đang chăm sóc đã quá hạn (Cần xử lý). */
+export type LeadSummary = Record<LeadStatus | "overdue", number>;
 
 export type StrategyGoal = { id: number; title: string; unit: string | null; target: number; current: number };
 

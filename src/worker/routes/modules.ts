@@ -6,6 +6,7 @@ import {
   customerSchema,
   employeeListQuery,
   employeeSchema,
+  priceListQuery,
   productListQuery,
   productSchema,
 } from "@shared/validation/entities";
@@ -13,7 +14,7 @@ import { settingsSchema } from "@shared/validation/reports";
 import { createDb } from "../../db/client";
 import type { AppEnv } from "../env";
 import { ok, parseJson } from "../lib/http";
-import { parseId, resourceRoutes } from "../lib/resource-routes";
+import { parseId, parseQuery, resourceRoutes } from "../lib/resource-routes";
 import {
   CUSTOMER_EXPORT,
   addCustomerNote,
@@ -42,11 +43,15 @@ import {
   deleteProduct,
   getProduct,
   listCategories,
+  listPriceList,
   listProducts,
   updateCategory,
   updateProduct,
 } from "../services/products";
 import { getSettings, saveSettings } from "../services/settings";
+import { getProductPackaging, setProductPackaging } from "../services/packaging";
+import { maskProductPackaging } from "./packaging";
+import { productPackagingSchema } from "@shared/validation/packaging";
 import { canSeeCostPrice, canSeeDistributorPrice } from "@shared/permissions";
 import { maskProduct, withoutCostSort } from "../lib/cost-visibility";
 
@@ -105,7 +110,18 @@ export const productRoutes = resourceRoutes({
   create: createProduct,
   update: updateProduct,
   remove: deleteProduct,
-});
+})
+  .get("/price-list", async (c) => ok(c, await listPriceList(createDb(c.env.DB), parseQuery(c, priceListQuery), c.get("admin"))))
+  /** Định mức bao bì của sản phẩm (chi phí bao bì ẩn với Nhân viên). */
+  .get("/:id{[0-9]+}/packaging", async (c) => {
+    const actor = c.get("admin");
+    return ok(c, maskProductPackaging(actor, await getProductPackaging(createDb(c.env.DB), parseId(c))));
+  })
+  .put("/:id{[0-9]+}/packaging", async (c) => {
+    const input = await parseJson(c, productPackagingSchema);
+    const actor = c.get("admin");
+    return ok(c, maskProductPackaging(actor, await setProductPackaging(createDb(c.env.DB), actor, parseId(c), input)));
+  });
 
 export const categoryRoutes = new Hono<AppEnv>()
   .get("/", async (c) => ok(c, await listCategories(createDb(c.env.DB))))

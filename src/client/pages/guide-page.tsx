@@ -96,14 +96,14 @@ const SECTIONS: Section[] = [
         <SimpleTable
           head={["Vai trò", "Được dùng"]}
           rows={[
-            [<B key="a">Quản trị (toàn quyền)</B>, "Toàn bộ hệ thống: Tổng quan, Công việc (mọi công việc), Nhân viên, Khách hàng, Sản phẩm, Quản lý kho, Báo cáo, Người dùng, Nhóm, Nhật ký hoạt động, Cài đặt."],
+            [<B key="a">Quản trị (toàn quyền)</B>, "Toàn bộ hệ thống: Tổng quan, Công việc (mọi công việc), Nhân viên, Khách hàng, Sản phẩm, Bao bì, Quản lý kho, Báo cáo, Thu - Chi, Người dùng, Nhóm, Nhật ký hoạt động, Cài đặt."],
             [
               <B key="m">Quản lý</B>,
-              "Công việc của nhóm mình (tạo, giao, sửa, đổi mọi trạng thái kể cả Hủy), thêm / bớt thành viên nhóm mình, Khách hàng (kể cả thêm / sửa khách VIP), Sản phẩm, Quản lý kho, Báo cáo. Không xoá công việc, không vào Người dùng, Cài đặt.",
+              "Công việc của nhóm mình (tạo, giao, sửa, đổi mọi trạng thái kể cả Hủy), thêm / bớt thành viên nhóm mình, Khách hàng (kể cả thêm / sửa khách VIP), Sản phẩm, Bao bì, Quản lý kho, Báo cáo. Không xoá công việc, không vào Người dùng, Cài đặt.",
             ],
             [
               <B key="e">Nhân viên</B>,
-              "Công việc được giao cho mình (Bắt đầu làm, Hoàn thành / Gửi duyệt, gửi yêu cầu hủy), Khách hàng, Sản phẩm (chỉ xem, không thấy giá nhập), Quản lý kho (Xuất kho, Điều chỉnh; không Nhập kho). Chỉ thấy khách hàng mình được phân công chăm sóc hoặc do mình tạo; không đặt được hạng VIP.",
+              "Công việc được giao cho mình (Bắt đầu làm, Hoàn thành / Gửi duyệt, gửi yêu cầu hủy), Khách hàng, Sản phẩm và Bao bì (chỉ xem, không thấy giá nhập / đơn giá bao bì), Quản lý kho (Xuất kho, Điều chỉnh; không Nhập kho). Chỉ thấy khách hàng mình được phân công chăm sóc hoặc do mình tạo; không đặt được hạng VIP.",
             ],
           ]}
         />
@@ -263,6 +263,13 @@ const SECTIONS: Section[] = [
         <Note>Khách loại NPP chỉ Quản lý hoặc Quản trị viên được thêm vào danh sách.</Note>
         <H3>Khi không chốt được</H3>
         <p>Bấm <B>Không thành công</B> và ghi lý do (chê giá, đã mua bên khác…). Có thể <B>Mở lại</B> để chăm sóc tiếp. Thẻ phía trên cho biết số khách chưa liên hệ, đang chăm sóc, đã thành khách, không thành công và <B>tỷ lệ chuyển đổi</B>.</p>
+        <H3>Màu trên danh sách và khách Cần xử lý</H3>
+        <Bullets>
+          <li>Mỗi dòng được tô màu theo trạng thái: <B>trắng</B> = Chưa liên hệ, <B>xanh dương</B> = Đang chăm sóc, <B>đỏ có vạch bên trái</B> = Cần xử lý, <B>xanh lá</B> = Đã thành khách, <B>xám</B> = Không thành công.</li>
+          <li><B>Cần xử lý</B>: khách đang chăm sóc đã qua số ngày cài đặt (mặc định 2 ngày) kể từ ngày bắt đầu chăm sóc mà chưa thành khách. Ví dụ gọi lần đầu ngày 1 thì từ ngày 3 khách hiện nhãn đỏ "Cần xử lý · 2 ngày".</li>
+          <li>Bấm thẻ <B>Cần xử lý</B> phía trên để lọc ra các khách này. Gọi lại rồi <B>Thêm vào danh sách</B> nếu khách mua, bấm <B>Không thành công</B> nếu muốn giữ lại số liệu, hoặc bấm <B>Xoá</B> (nút đỏ trên dòng) nếu khách không còn tiềm năng.</li>
+          <li>Số ngày cảnh báo do Quản trị chỉnh ở <B>Cài đặt → Khách tiềm năng</B>.</li>
+        </Bullets>
         <Note>Nhân viên chỉ thấy khách mình phụ trách hoặc tự nhập. Chỉ Quản lý và Quản trị được xoá khách tiềm năng.</Note>
       </>
     ),
@@ -284,7 +291,43 @@ const SECTIONS: Section[] = [
           <li>Đặt <B>Số lượng tồn tối thiểu</B>: khi tồn kho xuống bằng hoặc thấp hơn mức này, sản phẩm được báo "Sắp hết hàng".</li>
         </Steps>
         <Note>Số lượng tồn không sửa trực tiếp trên sản phẩm. Tồn kho chỉ thay đổi qua phiếu nhập, xuất hoặc điều chỉnh ở mục <B>Quản lý kho</B>.</Note>
+        <H3>Bảng giá PDF</H3>
+        <Steps>
+          <li>Ở <B>Sản phẩm</B>, lọc theo danh mục hoặc tìm kiếm nếu chỉ cần một phần hàng (bỏ lọc để lấy toàn bộ), rồi bấm <B>Bảng giá</B>.</li>
+          <li>Chọn kiểu bảng giá: <B>Đầy đủ</B> (Giá NPP, Giá đại lý, Giá niêm yết, ghi "Lưu hành nội bộ"), <B>NPP</B> (Giá NPP và Giá niêm yết), <B>Đại lý</B> (Giá đại lý và Giá niêm yết) hoặc <B>Giá niêm yết</B>.</li>
+          <li>Xem trước ngay trên màn hình, bấm <B>In</B> hoặc <B>Tải PDF</B> để gửi khách.</li>
+        </Steps>
+        <Note>Bảng giá chỉ gồm sản phẩm <B>đang kinh doanh</B>, nhóm theo danh mục. Giá đại lý / NPP để trống được in bằng giá niêm yết (giá khách lẻ). Tài khoản Nhân viên không xem được giá NPP nên chỉ in được bảng Đại lý và Giá niêm yết.</Note>
         <p>Xoá sản phẩm là xoá hẳn, không khôi phục được. Sản phẩm đã có giao dịch kho thì không xoá được: đổi trạng thái sang <B>Ngừng kinh doanh</B> để giữ lại lịch sử.</p>
+      </>
+    ),
+  },
+  {
+    id: "bao-bi",
+    title: "Bao bì",
+    module: "packaging",
+    body: (
+      <>
+        <p>Quản lý thùng, hộp, tem, xốp… dùng để đóng gói sản phẩm. Kho bao bì <B>tách riêng</B> với kho hàng hoá nên không ảnh hưởng tồn kho sản phẩm, doanh thu hay báo cáo. Chi phí bao bì đã được tính trong <B>giá nhập</B> sản phẩm.</p>
+        <H3>Khai báo bao bì</H3>
+        <Steps>
+          <li>Vào <B>Bao bì</B> → <B>Thêm bao bì</B>: tên, đơn vị tính (Cái, Hộp, Thùng, Cuộn, Mét…), đơn giá, nhà cung cấp và <B>tồn tối thiểu</B> (còn ít hơn hoặc bằng số này thì báo Sắp hết).</li>
+          <li>Mã bao bì để trống thì hệ thống tự tạo (BB0001, BB0002…).</li>
+        </Steps>
+        <H3>Nhập, xuất dùng, kiểm kê</H3>
+        <Bullets>
+          <li><B>Nhập bao bì</B> khi mua về: nhập số lượng và đơn giá lần nhập. Đơn giá của bao bì tự cập nhật theo giá mới nhất.</li>
+          <li><B>Xuất dùng</B> khi lấy bao bì ra đóng gói (ghi chú lô hàng). Xuất hàng hoá ở Quản lý kho <B>không tự trừ</B> bao bì.</li>
+          <li><B>Kiểm kê</B> khi đếm thực tế: nhập số đếm được, hệ thống ghi phần chênh lệch.</li>
+          <li>Không xuất quá số đang tồn. Lịch sử nhập / xuất không sửa, không xoá; ghi sai thì dùng Kiểm kê để chỉnh lại.</li>
+        </Bullets>
+        <H3>Định mức bao bì cho sản phẩm</H3>
+        <Steps>
+          <li>Mở sản phẩm ở mục <B>Sản phẩm</B> → phần <B>Bao bì đi kèm</B> → <B>Sửa định mức</B>.</li>
+          <li>Chọn bao bì và số lượng dùng cho <B>1 đơn vị sản phẩm</B> (được nhập số lẻ, ví dụ 0,5 mét băng keo).</li>
+          <li>Hệ thống tính <B>chi phí bao bì</B> trên mỗi sản phẩm và giá hàng chưa gồm bao bì (giá nhập trừ chi phí bao bì) để đối chiếu.</li>
+        </Steps>
+        <Note>Nhân viên chỉ xem bao bì, tồn và định mức, không thấy đơn giá. Chỉ xoá được bao bì chưa có lịch sử nhập / xuất và chưa nằm trong định mức sản phẩm nào.</Note>
       </>
     ),
   },
@@ -355,6 +398,30 @@ const SECTIONS: Section[] = [
     ),
   },
   {
+    id: "thu-chi",
+    title: "Thu - Chi",
+    module: "cashbook",
+    body: (
+      <>
+        <p>Sổ thu chi nội bộ cho các khoản <B>ngoài phiếu kho</B>: tiền điện, tiền nước, tiền mạng, thuê mặt bằng, lương… Chỉ tài khoản <B>Admin</B> thấy mục này. Doanh thu bán hàng và tiền nhập hàng theo phiếu kho vẫn xem ở <B>Báo cáo</B>.</p>
+        <H3>Ghi một khoản</H3>
+        <Steps>
+          <li>Danh sách chia 2 bảng: <B>Khoản thu</B> và <B>Khoản chi</B> (đặt cạnh nhau trên màn hình rộng), mỗi bảng có tổng của kỳ và phân trang riêng.</li>
+          <li>Bấm <B>Ghi khoản chi</B> (hoặc <B>Ghi khoản thu</B>) trên đầu bảng tương ứng, chọn danh mục, nhập số tiền, ngày, hình thức (Tiền mặt / Chuyển khoản) và ghi chú (ví dụ số hoá đơn, tháng).</li>
+          <li>Bấm vào một dòng để sửa; xoá ở nút ⋯ cuối dòng.</li>
+        </Steps>
+        <H3>Xem theo kỳ</H3>
+        <Bullets>
+          <li>Chọn kỳ: <B>Tháng này</B> (mặc định), Tháng trước, Năm nay, 30 ngày gần nhất hoặc tự chọn khoảng ngày (tối đa 366 ngày).</li>
+          <li>Ba thẻ phía trên là <B>Tổng thu</B>, <B>Tổng chi</B> và <B>Thu - Chi</B> của kỳ. Bên dưới là tổng theo từng danh mục; bấm một danh mục để lọc danh sách.</li>
+          <li><B>Xuất Excel</B> theo đúng kỳ và bộ lọc đang chọn (khoản chi ghi số âm).</li>
+        </Bullets>
+        <H3>Danh mục</H3>
+        <p>Bấm <B>Danh mục</B> để thêm hoặc đổi tên danh mục thu / chi. Có sẵn Tiền điện, Tiền nước, Tiền mạng, Thuê mặt bằng, Lương nhân viên, Vận chuyển, Văn phòng phẩm, Chi khác, Thu bán hàng ngoài phiếu, Thu khác. Chỉ xoá được danh mục chưa có khoản nào.</p>
+      </>
+    ),
+  },
+  {
     id: "nguoi-dung",
     title: "Người dùng (tài khoản đăng nhập)",
     module: "users",
@@ -366,7 +433,8 @@ const SECTIONS: Section[] = [
           <li>Gửi tên đăng nhập và mật khẩu ban đầu cho người dùng, dặn họ đổi mật khẩu sau lần đăng nhập đầu.</li>
         </Steps>
         <Bullets>
-          <li><B>Khoá</B> tài khoản khi có người nghỉ việc: bấm sửa tài khoản và tắt trạng thái hoạt động (danh sách sẽ hiện "Đã khoá"). Tài khoản không bị xoá để nhật ký vẫn giữ tên người đã thao tác.</li>
+          <li><B>Khoá</B> tài khoản khi có người nghỉ việc: bấm sửa tài khoản và tắt trạng thái hoạt động (danh sách sẽ hiện "Đã khoá"). Khoá giữ lại tên người đã thao tác trong nhật ký và trên các bản ghi.</li>
+          <li><B>Xoá</B> tài khoản tạo nhầm hoặc không còn dùng: bấm <B>Xoá</B> rồi xác nhận. Tài khoản Admin không xoá được (không có nút Xoá). Tài khoản đã thao tác trên phiếu kho hoặc đang được giao công việc cũng không xoá được, khi đó hãy khoá tài khoản.</li>
           <li><B>Đặt lại mật khẩu</B> khi người dùng quên. Họ sẽ bị đăng xuất khỏi mọi thiết bị.</li>
           <li>Hệ thống luôn giữ ít nhất một quản trị viên đang hoạt động; bạn không thể tự khoá hay tự hạ quyền chính mình.</li>
         </Bullets>
@@ -414,6 +482,7 @@ const SECTIONS: Section[] = [
       <>
         <p>Nhập thông tin công ty: <B>Tên ứng dụng</B> (hiện ở góc trên menu), <B>Tên công ty</B>, địa chỉ, số điện thoại, mã số thuế và <B>Logo</B>.</p>
         <p>Các thông tin này được in lên phiếu xuất kho PDF, nên hãy điền đầy đủ và chính xác trước khi in phiếu cho khách.</p>
+        <p><B>Khách tiềm năng → Cảnh báo sau (ngày)</B>: khách đang chăm sóc quá số ngày này kể từ ngày bắt đầu chăm sóc mà chưa thành khách sẽ hiện màu đỏ "Cần xử lý" (mặc định 2, từ 1 đến 90 ngày).</p>
       </>
     ),
   },

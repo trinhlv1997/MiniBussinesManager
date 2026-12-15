@@ -56,12 +56,15 @@ Mọi phản hồi có dạng `{ "success": true, "data": ... }` hoặc `{ "succ
 | Xác thực | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `POST /api/auth/change-password` |
 | Nhân viên | `/api/employees`, `/api/employees/:id`, `/api/employees/export` |
 | Khách hàng | `/api/customers`, `/api/customers/:id`, `/api/customers/:id/notes`, `/api/customers/export` |
-| Sản phẩm | `/api/products`, `/api/products/:id`, `/api/products/export`, `/api/product-categories` |
+| Sản phẩm | `/api/products`, `/api/products/:id`, `/api/products/export`, `/api/products/price-list` (bảng giá PDF), `/api/products/:id/packaging` (định mức bao bì), `/api/product-categories` |
+| Bao bì | `/api/packaging`, `/api/packaging/:id`, `/api/packaging/export`, `/api/packaging/:id/movements` (nhập / xuất dùng / kiểm kê) |
+| Thu - Chi (Admin) | `/api/cashbook/entries`, `/api/cashbook/entries/:id`, `/api/cashbook/entries/export`, `/api/cashbook/categories`, `/api/cashbook/summary` |
 | Kho | `/api/inventory/balances`, `/api/inventory/transactions`, `POST /api/inventory/import`, `/export`, `/adjust` |
 | Xử lý phiếu | `POST /api/inventory/transactions/:id/confirm`, `/cancel`, `/reverse` |
 | Tổng quan | `/api/dashboard/summary`, `/api/dashboard/charts` |
 | Báo cáo | `/api/reports/employees`, `/customers`, `/products`, `/inventory`, thêm `/export` để tải file Excel (.xlsx) |
 | Cài đặt | `GET` và `PUT /api/settings` |
+| Người dùng (Admin) | `/api/users`, `PUT` / `DELETE /api/users/:id`, `POST /api/users/:id/reset-password` |
 
 ## Triển khai lên Cloudflare
 
@@ -121,11 +124,11 @@ Quyền được định nghĩa ở một chỗ duy nhất, `src/shared/permissi
 
 | Vai trò | Được dùng |
 | --- | --- |
-| **Admin** | Toàn bộ hệ thống, gồm Người dùng, Nhóm, Nhật ký hoạt động, Cài đặt |
-| **Quản lý** | Công việc của nhóm mình (tạo, giao, sửa, đổi mọi trạng thái kể cả Hủy), thêm / bớt thành viên nhóm mình, Khách hàng (kể cả thêm / sửa khách VIP), Sản phẩm, Quản lý kho, Báo cáo. Không xoá công việc, không đổi trưởng nhóm. Phạm vi khách hàng như Nhân viên. |
-| **Nhân viên** | Công việc được giao cho mình (Mới → Đang làm → Hoàn thành / Chờ duyệt, chỉ gửi yêu cầu hủy). Sản phẩm, Danh mục chỉ xem; không thấy giá nhập (server bỏ giá nhập khỏi sản phẩm, tồn kho, phiếu nhập, Excel — `src/worker/lib/cost-visibility.ts`); không nhập kho, chỉ Xuất kho và Điều chỉnh. Khách hàng, Quản lý kho. Chỉ thấy khách hàng được phân công cho hồ sơ nhân viên của mình (ô Nhân viên chăm sóc) hoặc do chính mình tạo; khách ngoài phạm vi trả về "không tìm thấy". Khách mới tự giao cho chính mình; chỉ Admin phân công lại. Không được thêm khách VIP (Nhà phân phối), nâng khách lên VIP hay đổi hạng của khách VIP. Phiếu xuất chỉ cho khách trong phạm vi, không xuất cho nhân viên khác. |
+| **Admin** | Toàn bộ hệ thống, gồm Thu - Chi, Người dùng, Nhóm, Nhật ký hoạt động, Cài đặt |
+| **Quản lý** | Công việc của nhóm mình (tạo, giao, sửa, đổi mọi trạng thái kể cả Hủy), thêm / bớt thành viên nhóm mình, Khách hàng (kể cả thêm / sửa khách VIP), Sản phẩm, Bao bì, Quản lý kho, Báo cáo. Không xoá công việc, không đổi trưởng nhóm. Phạm vi khách hàng như Nhân viên. |
+| **Nhân viên** | Công việc được giao cho mình (Mới → Đang làm → Hoàn thành / Chờ duyệt, chỉ gửi yêu cầu hủy). Sản phẩm, Danh mục, Bao bì chỉ xem; không thấy giá nhập, đơn giá bao bì, giá NPP (server bỏ giá nhập khỏi sản phẩm, tồn kho, phiếu nhập, Excel — `src/worker/lib/cost-visibility.ts`); không nhập kho, chỉ Xuất kho và Điều chỉnh. Khách hàng, Quản lý kho. Chỉ thấy khách hàng được phân công cho hồ sơ nhân viên của mình (ô Nhân viên chăm sóc) hoặc do chính mình tạo; khách ngoài phạm vi trả về "không tìm thấy". Khách mới tự giao cho chính mình; chỉ Admin phân công lại. Không được thêm khách VIP (Nhà phân phối), nâng khách lên VIP hay đổi hạng của khách VIP. Phiếu xuất chỉ cho khách trong phạm vi, không xuất cho nhân viên khác. |
 
-- **Người dùng** (Admin): tạo tài khoản, chọn vai trò, gắn với hồ sơ nhân viên (mỗi nhân viên tối đa một tài khoản), khoá / mở khoá, đặt lại mật khẩu. Tài khoản không bị xoá để nhật ký giữ tên người làm. Hệ thống luôn giữ ít nhất một Admin đang hoạt động; không ai tự khoá hay tự hạ quyền mình.
+- **Người dùng** (Admin): tạo tài khoản, chọn vai trò, gắn với hồ sơ nhân viên (mỗi nhân viên tối đa một tài khoản), khoá / mở khoá, đặt lại mật khẩu, xoá tài khoản. Tài khoản Admin, tài khoản đã thao tác trên phiếu kho đã khoá hoặc đang được giao công việc không xoá được (trigger `trg_admin_users_delete_guard`); khi đó hãy khoá. Xoá tài khoản thì nhật ký mất tên người làm, nên ưu tiên khoá với người nghỉ việc. Hệ thống luôn giữ ít nhất một Admin đang hoạt động; không ai tự khoá hay tự hạ quyền mình.
 - **Ai làm, lúc nào:** nhân viên, khách hàng, sản phẩm, danh mục lưu `created_by` / `updated_by`; phiếu kho thêm `confirmed_by`. Cửa sổ chi tiết hiện "Tạo bởi … · thời gian" và "Sửa lần cuối …"; danh sách phiếu kho có cột Người lập. Dữ liệu cũ được điền lại từ nhật ký khi chạy migration 0010.
 - **Nhật ký hoạt động** (Admin): mọi thao tác thêm / sửa / xoá, lập / xác nhận / huỷ / đảo ngược phiếu, đăng nhập, đổi mật khẩu, quản lý tài khoản; lọc theo người, đối tượng, khoảng ngày; xuất Excel. Admin còn thấy "Lịch sử thay đổi" trong cửa sổ chi tiết từng bản ghi.
 - **Nhật ký chỉ giữ 30 ngày gần nhất** (`AUDIT_RETENTION_DAYS` trong `src/shared/audit.ts`). Cron Trigger trong `wrangler.jsonc` chạy lúc 02:00 giờ Việt Nam mỗi ngày (`scheduled` trong `src/worker/index.ts`), xoá nhật ký cũ hơn 30 ngày cùng phiên đăng nhập hết hạn. Người tạo / sửa cuối trên bản ghi và lần đăng nhập cuối của tài khoản lưu riêng nên không mất. Cần giữ lâu hơn thì xuất Excel nhật ký trước khi hết hạn. Cron chỉ chạy trên bản đã deploy; khi phát triển, test `tests/maintenance.test.ts` gọi trực tiếp tác vụ này.

@@ -35,6 +35,7 @@ export function CompanySettingsForm({ settings }: { settings: CompanySettings })
       appName: settings.appName,
       vatRate: settings.vatRate,
       vatDefault: settings.vatDefault,
+      leadFollowUpDays: settings.leadFollowUpDays,
     },
   });
   const { errors } = form.formState;
@@ -139,6 +140,26 @@ export function CompanySettingsForm({ settings }: { settings: CompanySettings })
                   <span className="block text-muted-foreground">Người lập phiếu vẫn bỏ tick được.</span>
                 </Label>
               </div>
+            )}
+          />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Khách tiềm năng</CardTitle>
+          <CardDescription>
+            Khách đang chăm sóc mà đã qua số ngày này kể từ ngày bắt đầu chăm sóc (gọi lần đầu) vẫn chưa thành khách
+            sẽ được tô màu cảnh báo "Cần xử lý" để gọi lại hoặc xoá nếu không còn tiềm năng.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2">
+          <Controller
+            control={form.control}
+            name="leadFollowUpDays"
+            render={({ field }) => (
+              <Field label="Cảnh báo sau (ngày)" error={errors.leadFollowUpDays} hint="Ví dụ 2: gọi ngày 1 thì ngày 3 báo cần xử lý">
+                {({ id, invalid }) => <NumberInput id={id} aria-invalid={invalid} value={field.value} onChange={field.onChange} />}
+              </Field>
             )}
           />
         </CardContent>

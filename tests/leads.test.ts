@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { vnToday } from "../src/shared/format";
+import { addDays, vnToday } from "../src/shared/format";
 import { api, createAdmin, loginAsAdmin, sessionCookie } from "./helpers";
 
 const PASSWORD = "mat-khau-tiem-nang";
@@ -129,8 +129,8 @@ describe("leads: Thêm vào danh sách (convert to customer)", () => {
     expect((await as(staffA.cookie).send(`/api/leads/${a.id}/convert`, "POST", { type: "individual" })).status).toBe(422);
     await as(staffA.cookie).send(`/api/leads/${b.id}/convert`, "POST", { type: "individual" });
 
-    expect(await data(await as(staffA.cookie).get("/api/leads/summary"))).toEqual({ new: 0, caring: 1, converted: 1, lost: 1 });
-    expect(await data(await as(staffB.cookie).get("/api/leads/summary"))).toEqual({ new: 0, caring: 0, converted: 0, lost: 0 });
+    expect(await data(await as(staffA.cookie).get("/api/leads/summary"))).toEqual({ new: 0, caring: 1, converted: 1, lost: 1, overdue: 0 });
+    expect(await data(await as(staffB.cookie).get("/api/leads/summary"))).toEqual({ new: 0, caring: 0, converted: 0, lost: 0, overdue: 0 });
 
     const reopened = await data<{ status: string; lostReason: string | null }>(await as(staffA.cookie).send(`/api/leads/${a.id}/reopen`, "POST"));
     expect(reopened).toMatchObject({ status: "caring", lostReason: null });
@@ -164,11 +164,45 @@ describe("leads: Chưa liên hệ (no care start date yet)", () => {
     const b = await create(staffA.cookie, lead({ startDate: null, phone: "0902000003" }));
     expect((await data<Row>(await as(staffA.cookie).send(`/api/leads/${a.id}/lost`, "POST", { reason: "Sai số" }))).status).toBe("lost");
     expect((await data<Row>(await as(staffA.cookie).send(`/api/leads/${a.id}/reopen`, "POST"))).status).toBe("new");
-    expect(await data(await as(staffA.cookie).get("/api/leads/summary"))).toEqual({ new: 2, caring: 0, converted: 0, lost: 0 });
+    expect(await data(await as(staffA.cookie).get("/api/leads/summary"))).toEqual({ new: 2, caring: 0, converted: 0, lost: 0, overdue: 0 });
     expect((await data<{ items: Row[] }>(await as(manager.cookie).get("/api/leads?status=new"))).items).toHaveLength(2);
     // Khách gọi lại và chốt ngay: thêm vào danh sách được cả khi chưa có ngày chăm sóc.
     const converted = await as(staffA.cookie).send(`/api/leads/${b.id}/convert`, "POST", { type: "individual" });
     expect(converted.status).toBe(200);
     expect((await data<Row>(converted)).status).toBe("converted");
+  });
+});
+
+describe("leads: Cần xử lý (follow-up overdue)", () => {
+  type Row = { name: string };
+  const names = async (query: string) =>
+    (await data<{ items: Row[] }>(await as(manager.cookie).get(`/api/leads?${query}`))).items.map((row) => row.name).sort();
+  const summary = async (cookie = manager.cookie) => data<Record<string, number>>(await as(cookie).get("/api/leads/summary"));
+
+  beforeEach(async () => {
+    const today = vnToday();
+    await create(staffA.cookie, lead({ name: "Hôm nay", phone: "0900000001", startDate: today }));
+    await create(staffA.cookie, lead({ name: "Hôm qua", phone: "0900000002", startDate: addDays(today, -1) }));
+    await create(staffA.cookie, lead({ name: "Hai ngày", phone: "0900000003", startDate: addDays(today, -2) }));
+    await create(staffB.cookie, lead({ name: "Năm ngày", phone: "0900000004", startDate: addDays(today, -5) }));
+    await create(staffA.cookie, lead({ name: "Chưa gọi", phone: "0900000005", startDate: null }));
+    const closed = await create(staffA.cookie, lead({ name: "Đã đóng", phone: "0900000006", startDate: addDays(today, -9) }));
+    expect((await as(manager.cookie).send(`/api/leads/${closed.id}/lost`, "POST", { reason: "Chê giá" })).status).toBe(200);
+  });
+
+  it("flags caring leads called at least the configured days ago (default 2)", async () => {
+    expect(await names("overdue=1")).toEqual(["Hai ngày", "Năm ngày"]);
+    expect((await summary()).overdue).toBe(2);
+    // Nhân viên chỉ đếm khách trong phạm vi của mình.
+    expect((await summary(staffA.cookie)).overdue).toBe(1);
+  });
+
+  it("follows the number of days in settings", async () => {
+    const settings = { companyName: "Công ty", appName: "App", vatRate: 8, vatDefault: false };
+    expect((await as(admin).send("/api/settings", "PUT", { ...settings, leadFollowUpDays: 1 })).status).toBe(200);
+    expect(await names("overdue=1")).toEqual(["Hai ngày", "Hôm qua", "Năm ngày"]);
+    expect((await as(admin).send("/api/settings", "PUT", { ...settings, leadFollowUpDays: 5 })).status).toBe(200);
+    expect(await names("overdue=1")).toEqual(["Năm ngày"]);
+    expect((await summary()).overdue).toBe(1);
   });
 });

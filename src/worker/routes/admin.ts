@@ -7,7 +7,7 @@ import { MAX_EXPORT_ROWS, excelResponse } from "../lib/export";
 import { ok, parseJson } from "../lib/http";
 import { parseId, parseQuery } from "../lib/resource-routes";
 import { AUDIT_EXPORT, listAuditLogs } from "../services/audit";
-import { createUser, listUserNames, listUsers, resetUserPassword, updateUser } from "../services/users";
+import { createUser, deleteUser, listUserNames, listUsers, resetUserPassword, updateUser } from "../services/users";
 
 const pepper = (env: AppEnv["Bindings"]) => {
   if (!env.PASSWORD_PEPPER) throw new Error("PASSWORD_PEPPER secret is not configured");
@@ -24,6 +24,10 @@ export const userRoutes = new Hono<AppEnv>()
   .put("/:id{[0-9]+}", async (c) => {
     const input = await parseJson(c, userUpdateSchema);
     return ok(c, await updateUser(createDb(c.env.DB), c.get("admin"), parseId(c), input));
+  })
+  .delete("/:id{[0-9]+}", async (c) => {
+    await deleteUser(createDb(c.env.DB), c.get("admin"), parseId(c));
+    return ok(c, null);
   })
   .post("/:id{[0-9]+}/reset-password", async (c) => {
     const { password } = await parseJson(c, resetPasswordSchema);

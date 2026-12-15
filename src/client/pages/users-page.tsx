@@ -1,22 +1,25 @@
 import { useQuery } from "@tanstack/react-query";
-import { KeyRound, Pencil, Plus, UserCog } from "lucide-react";
+import { KeyRound, Pencil, Plus, Trash2, UserCog } from "lucide-react";
 import { useState } from "react";
 import { formatDateTime } from "@shared/format";
 import { ROLE_LABELS } from "@shared/permissions";
 import type { UserAccount } from "@shared/types";
 import { DataTable, type Column } from "@/components/common/data-table";
+import { ConfirmDialog } from "@/components/common/dialogs";
 import { PageHeader } from "@/components/common/page-header";
 import { StatusBadge } from "@/components/common/status";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/auth/use-auth";
 import { ResetPasswordDialog, USERS, UserFormDialog } from "@/features/users/user-dialogs";
 import { apiRequest } from "@/lib/api";
+import { useDeleteResource } from "@/lib/resource";
 
-type Dialog = { kind: "create" } | { kind: "edit" | "password"; user: UserAccount } | null;
+type Dialog = { kind: "create" } | { kind: "edit" | "password" | "delete"; user: UserAccount } | null;
 
 export default function UsersPage() {
   const { data: me } = useSession();
   const [dialog, setDialog] = useState<Dialog>(null);
+  const remove = useDeleteResource(USERS.key, USERS.path, ["user-names", "teams"]);
   const list = useQuery({ queryKey: [USERS.key, "list"], queryFn: () => apiRequest<UserAccount[]>(USERS.path) });
 
   const columns: Column<UserAccount>[] = [
@@ -69,6 +72,18 @@ export default function UsersPage() {
             <KeyRound aria-hidden />
             <span className="max-xl:sr-only">Mật khẩu</span>
           </Button>
+          {row.role !== "admin" && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-destructive"
+              onClick={() => setDialog({ kind: "delete", user: row })}
+              aria-label={`Xoá ${row.username}`}
+            >
+              <Trash2 aria-hidden />
+              <span className="max-xl:sr-only">Xoá</span>
+            </Button>
+          )}
         </div>
       ),
     },
@@ -99,6 +114,16 @@ export default function UsersPage() {
       {dialog?.kind === "create" && <UserFormDialog onClose={() => setDialog(null)} />}
       {dialog?.kind === "edit" && <UserFormDialog user={dialog.user} onClose={() => setDialog(null)} />}
       {dialog?.kind === "password" && <ResetPasswordDialog user={dialog.user} onClose={() => setDialog(null)} />}
+      {dialog?.kind === "delete" && (
+        <ConfirmDialog
+          open
+          title="Xoá tài khoản?"
+          description={`Tài khoản ${dialog.user.username} (${dialog.user.displayName}) sẽ bị xoá vĩnh viễn và đăng xuất khỏi mọi thiết bị. Các bản ghi do tài khoản này tạo vẫn giữ nguyên nhưng không còn hiện tên người tạo. Nếu chỉ muốn chặn đăng nhập, hãy khoá tài khoản.`}
+          successMessage="Đã xoá tài khoản"
+          onConfirm={() => remove.mutateAsync(dialog.user.id)}
+          onClose={() => setDialog(null)}
+        />
+      )}
     </>
   );
 }

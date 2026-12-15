@@ -142,6 +142,7 @@ ${resetDemoAccountSql(DEMO_STAFF_USERNAME, staffHash, "employee")}`);
     console.log(`Tài khoản Nhân viên demo: ${DEMO_STAFF_USERNAME} / ${DEMO_STAFF_PASSWORD}`);
     await seedTaskDemo(required(setting("PASSWORD_PEPPER"), "PASSWORD_PEPPER"));
     seedLeadDemo();
+    seedPackagingDemo();
   }
 }
 
@@ -241,4 +242,43 @@ function seedLeadDemo() {
 INSERT INTO leads (name, phone, address, note, pic_employee_id, potential, start_date, tier, source, status, lost_reason, search_text, created_by, updated_by)
 SELECT * FROM (VALUES ${rows.join(",\n  ")}) WHERE NOT EXISTS (SELECT 1 FROM leads);`);
   console.log("Đã thêm khách tiềm năng mẫu (nếu bảng còn trống).");
+}
+
+/** Bao bì mẫu kèm phiếu nhập đầu kỳ và định mức cho vài sản phẩm (chỉ khi bảng bao bì còn trống). */
+function seedPackagingDemo() {
+  // [mã, tên, ĐVT, đơn giá, nhà cung cấp, tồn tối thiểu, tồn đầu kỳ]
+  const demo: [string, string, string, number, string, number, number][] = [
+    ["BB0001", "Hộp giấy bóng đèn bulb", "Hộp", 1200, "Bao bì Minh Long", 200, 850],
+    ["BB0002", "Thùng carton 5 lớp 40x30x30", "Thùng", 9500, "Bao bì Minh Long", 30, 24],
+    ["BB0003", "Tem bảo hành chống giả", "Cái", 300, "In ấn Phương Đông", 500, 3000],
+    ["BB0004", "Xốp chèn góc", "Bộ", 2500, "Xốp Hưng Thịnh", 50, 120],
+    ["BB0005", "Băng keo trong 5cm", "Cuộn", 18000, "Văn phòng phẩm Hà Nội", 10, 0],
+  ];
+  const items = demo.map(([code, name, unit, cost, supplier, min, qty]) =>
+    `(${sqlText(code)}, ${sqlText(name)}, ${sqlText(unit)}, ${cost}, ${sqlText(supplier)}, ${min}, ${qty}, ${sqlText(toSearchText(code, name, supplier))}, 1, 1)`,
+  );
+  const opening = demo
+    .filter(([, , , , , , qty]) => qty > 0)
+    .map(([code, , , cost, , , qty]) =>
+      `((SELECT id FROM packaging_items WHERE code = '${code}'), 'import', ${qty}, ${qty}, ${cost}, date('now', '+7 hours', '-10 day'), 'Tồn đầu kỳ', 1)`,
+    );
+  // [SKU sản phẩm, mã bao bì, số lượng cho 1 sản phẩm]
+  const bom: [string, string, number][] = [
+    ["LED-B9", "BB0001", 1],
+    ["LED-B9", "BB0003", 1],
+    ["LED-PN40", "BB0002", 0.25],
+    ["LED-PN40", "BB0004", 1],
+    ["LED-PN40", "BB0003", 1],
+  ];
+  const bomRows = bom.map(([sku, code, qty]) =>
+    `SELECT p.id, b.id, ${qty} FROM products p, packaging_items b WHERE p.sku = '${sku}' AND b.code = '${code}'`,
+  );
+  executeSql(`
+INSERT INTO packaging_items (code, name, unit, unit_cost, supplier, min_stock, quantity, search_text, created_by, updated_by)
+SELECT * FROM (VALUES ${items.join(",\n  ")}) WHERE NOT EXISTS (SELECT 1 FROM packaging_items);
+INSERT INTO packaging_movements (item_id, type, quantity_delta, balance_after, unit_cost, movement_date, note, created_by)
+SELECT * FROM (VALUES ${opening.join(",\n  ")}) WHERE NOT EXISTS (SELECT 1 FROM packaging_movements);
+INSERT OR IGNORE INTO product_packaging (product_id, item_id, quantity)
+${bomRows.join("\nUNION ALL ")};`);
+  console.log("Đã thêm bao bì mẫu (nếu bảng còn trống).");
 }

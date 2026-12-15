@@ -4,6 +4,7 @@ import {
   check,
   index,
   integer,
+  primaryKey,
   real,
   sqliteTable,
   text,
@@ -11,8 +12,10 @@ import {
 } from "drizzle-orm/sqlite-core";
 import { ROLES } from "../shared/permissions";
 import { TASK_PRIORITIES, TASK_STATUSES } from "../shared/tasks";
-import { LEAD_POTENTIALS, LEAD_SOURCES, LEAD_STATUSES } from "../shared/leads";
+import { DEFAULT_LEAD_FOLLOW_UP_DAYS, LEAD_POTENTIALS, LEAD_SOURCES, LEAD_STATUSES } from "../shared/leads";
 import { STRATEGY_COLORS, STRATEGY_ICONS } from "../shared/strategy";
+import { PACKAGING_MOVEMENT_TYPES } from "../shared/packaging";
+import { CASHBOOK_TYPES, PAYMENT_METHODS } from "../shared/cashbook";
 
 /**
  * Conventions
@@ -353,6 +356,8 @@ export const companySettings = sqliteTable(
     vatRate: integer("vat_rate").notNull().default(8),
     /** Phiếu mới có tick VAT sẵn hay không. */
     vatDefault: integer("vat_default", { mode: "boolean" }).notNull().default(false),
+    /** Khách tiềm năng đang chăm sóc quá số ngày này (tính từ ngày bắt đầu CS) thì báo "Cần xử lý". */
+    leadFollowUpDays: integer("lead_follow_up_days").notNull().default(DEFAULT_LEAD_FOLLOW_UP_DAYS),
     ...timestamps,
   },
   (t) => [check("company_settings_single_row", sql`${t.id} = 1`)],
@@ -367,6 +372,119 @@ export const teams = sqliteTable("teams", {
   ...authorship,
   ...timestamps,
 });
+
+/** Bao bì (shared/packaging.ts). `quantity` là tồn hiện tại, chỉ đổi cùng một dòng packaging_movements. */
+export const packagingItems = sqliteTable(
+  "packaging_items",
+  {
+    id: integer("id").primaryKey(),
+    code: text("code").notNull(),
+    name: text("name").notNull(),
+    unit: text("unit").notNull(),
+    /** Đơn giá hiện tại (VND); nhập bao bì có đơn giá thì cập nhật theo giá mới nhất. */
+    unitCost: integer("unit_cost").notNull().default(0),
+    supplier: text("supplier"),
+    minStock: integer("min_stock").notNull().default(0),
+    quantity: integer("quantity").notNull().default(0),
+    note: text("note"),
+    searchText: text("search_text").notNull().default(""),
+    ...authorship,
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("packaging_items_code_unique").on(t.code),
+    check("packaging_items_unit_cost_check", sql`${t.unitCost} >= 0`),
+    check("packaging_items_min_stock_check", sql`${t.minStock} >= 0`),
+    // Xuất / kiểm kê làm tồn âm thì cả lô ghi bị huỷ.
+    check("packaging_items_quantity_check", sql`${t.quantity} >= 0`),
+  ],
+);
+
+/** Lịch sử nhập / xuất / kiểm kê bao bì; không sửa, không xoá (sai thì lập dòng kiểm kê). */
+export const packagingMovements = sqliteTable(
+  "packaging_movements",
+  {
+    id: integer("id").primaryKey(),
+    itemId: integer("item_id")
+      .notNull()
+      .references(() => packagingItems.id, { onDelete: "restrict" }),
+    type: text("type", { enum: PACKAGING_MOVEMENT_TYPES }).notNull(),
+    quantityDelta: integer("quantity_delta").notNull(),
+    /** Tồn sau khi ghi dòng này. */
+    balanceAfter: integer("balance_after").notNull(),
+    /** Đơn giá lúc nhập (chỉ dòng nhập). */
+    unitCost: integer("unit_cost"),
+    movementDate: text("movement_date").notNull(),
+    note: text("note"),
+    createdBy: userRef("created_by"),
+    createdAt: text("created_at").notNull().default(nowUtc),
+  },
+  (t) => [
+    index("packaging_movements_item_idx").on(t.itemId, t.id),
+    check("packaging_movements_type_check", sql`${t.type} IN ('import', 'export', 'adjust')`),
+  ],
+);
+
+/** Định mức bao bì: 1 đơn vị sản phẩm dùng `quantity` (có thể lẻ, vd 0,5 m băng keo) đơn vị bao bì. */
+export const productPackaging = sqliteTable(
+  "product_packaging",
+  {
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    itemId: integer("item_id")
+      .notNull()
+      .references(() => packagingItems.id, { onDelete: "restrict" }),
+    quantity: real("quantity").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.productId, t.itemId] }),
+    index("product_packaging_item_idx").on(t.itemId),
+    check("product_packaging_quantity_check", sql`${t.quantity} > 0`),
+  ],
+);
+
+/** Danh mục thu / chi (Tiền điện, Tiền nước…). Loại thu / chi cố định sau khi tạo. */
+export const cashbookCategories = sqliteTable(
+  "cashbook_categories",
+  {
+    id: integer("id").primaryKey(),
+    type: text("type", { enum: CASHBOOK_TYPES }).notNull(),
+    name: text("name").notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("cashbook_categories_type_name_unique").on(t.type, t.name),
+    check("cashbook_categories_type_check", sql`${t.type} IN ('income', 'expense')`),
+  ],
+);
+
+/** Một khoản thu / chi. `type` chép từ danh mục để lọc, tổng hợp không cần nối bảng. */
+export const cashbookEntries = sqliteTable(
+  "cashbook_entries",
+  {
+    id: integer("id").primaryKey(),
+    type: text("type", { enum: CASHBOOK_TYPES }).notNull(),
+    categoryId: integer("category_id")
+      .notNull()
+      .references(() => cashbookCategories.id, { onDelete: "restrict" }),
+    amount: integer("amount").notNull(),
+    /** `YYYY-MM-DD` theo giờ Việt Nam. */
+    entryDate: text("entry_date").notNull(),
+    paymentMethod: text("payment_method", { enum: PAYMENT_METHODS }).notNull().default("cash"),
+    note: text("note"),
+    searchText: text("search_text").notNull().default(""),
+    ...authorship,
+    ...timestamps,
+  },
+  (t) => [
+    index("cashbook_entries_date_idx").on(t.entryDate),
+    index("cashbook_entries_category_idx").on(t.categoryId),
+    check("cashbook_entries_type_check", sql`${t.type} IN ('income', 'expense')`),
+    check("cashbook_entries_amount_check", sql`${t.amount} > 0`),
+    check("cashbook_entries_method_check", sql`${t.paymentMethod} IN ('cash', 'bank')`),
+  ],
+);
 
 /** Thành viên nhóm. Mỗi tài khoản thuộc tối đa một nhóm (unique user_id). */
 export const teamMembers = sqliteTable(

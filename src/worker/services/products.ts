@@ -2,8 +2,9 @@ import { and, asc, count, desc, eq, getTableColumns, gt, lte, sql } from "drizzl
 import { PRODUCT_STATUS_LABELS, STOCK_STATUS_LABELS, stockStatusOf, warrantyLabel } from "@shared/labels";
 import { priceForTier } from "@shared/pricing";
 import { toSearchText } from "@shared/text";
-import type { Product, ProductCategory, ProductDetail } from "@shared/types";
-import type { CategoryInput, ProductInput, ProductListQuery } from "@shared/validation/entities";
+import { canSeeDistributorPrice } from "@shared/permissions";
+import type { PriceListItem, Product, ProductCategory, ProductDetail } from "@shared/types";
+import type { CategoryInput, PriceListQuery, ProductInput, ProductListQuery } from "@shared/validation/entities";
 import type { Db } from "../../db/client";
 import type { Actor } from "../env";
 import {
@@ -101,6 +102,52 @@ export async function listProducts(db: Db, query: ProductListQuery) {
       .offset(pageOffset(query)),
   ]);
   return toPage<Product>(rows.map(withStock), totals[0]?.total ?? 0, query);
+}
+
+/** Số dòng tối đa của một bảng giá PDF (đủ cho danh mục của công ty nhỏ, giữ PDF nhẹ). */
+export const MAX_PRICE_LIST_ROWS = 2000;
+
+/**
+ * Bảng giá: sản phẩm đang kinh doanh, xếp theo danh mục rồi tên, giá đã quy đổi theo hạng
+ * (để trống = bằng giá lẻ). Giá NPP trả null với tài khoản không được xem (Nhân viên).
+ */
+export async function listPriceList(db: Db, query: PriceListQuery, actor: Actor): Promise<PriceListItem[]> {
+  const rows = await db
+    .select({
+      id: products.id,
+      sku: products.sku,
+      name: products.name,
+      unit: products.unit,
+      brand: products.brand,
+      categoryName: productCategories.name,
+      salePrice: products.salePrice,
+      dealerPrice: products.dealerPrice,
+      distributorPrice: products.distributorPrice,
+    })
+    .from(products)
+    .innerJoin(productCategories, eq(productCategories.id, products.categoryId))
+    .where(
+      and(
+        eq(products.status, "active"),
+        query.categoryId ? eq(products.categoryId, query.categoryId) : undefined,
+        query.search ? matchSearch(products.searchText, query.search) : undefined,
+      ),
+    )
+    .orderBy(asc(products.id))
+    .limit(MAX_PRICE_LIST_ROWS);
+  const seesDistributor = canSeeDistributorPrice(actor.role);
+  // SQLite so theo mã byte ("Đ" đứng sau "Z"): xếp lại theo thứ tự chữ cái tiếng Việt.
+  const vi = (a: string, b: string) => a.localeCompare(b, "vi");
+  rows.sort((a, b) => vi(a.categoryName, b.categoryName) || vi(a.name, b.name));
+  return rows.map(({ salePrice, dealerPrice, distributorPrice, ...row }) => {
+    const prices = { salePrice, dealerPrice, distributorPrice };
+    return {
+      ...row,
+      retailPrice: salePrice,
+      dealerPrice: priceForTier(prices, "normal"),
+      distributorPrice: seesDistributor ? priceForTier(prices, "vip") : null,
+    };
+  });
 }
 
 export async function getProduct(db: Db, id: number): Promise<ProductDetail> {

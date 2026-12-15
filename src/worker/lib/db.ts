@@ -89,7 +89,7 @@ export const notFound = (message = "Không tìm thấy dữ liệu") =>
 export const duplicate = (field: string, message: string) =>
   new ApiError(409, "DUPLICATE", message, { [field]: message });
 
-export async function nextCode(db: Db, table: "employees" | "customers" | "products" | "product_categories", prefix: string) {
+export async function nextCode(db: Db, table: "employees" | "customers" | "products" | "product_categories" | "packaging_items", prefix: string) {
   const rows = await db.all<{ next: number }>(
     sql`SELECT COALESCE(MAX(id), 0) + 1 AS next FROM ${sql.identifier(table)}`,
   );

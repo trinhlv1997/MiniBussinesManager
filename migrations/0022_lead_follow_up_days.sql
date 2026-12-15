@@ -1,0 +1,1 @@
+ALTER TABLE `company_settings` ADD `lead_follow_up_days` integer DEFAULT 2 NOT NULL;

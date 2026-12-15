@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_LEAD_FOLLOW_UP_DAYS, MAX_LEAD_FOLLOW_UP_DAYS } from "../leads";
 import { MAX_VAT_RATE } from "../vat";
 import {
   dateRangeQuery,
@@ -33,6 +34,12 @@ export const settingsSchema = z.object({
     .min(0, "Thuế suất VAT không được âm")
     .max(MAX_VAT_RATE, `Thuế suất VAT tối đa ${MAX_VAT_RATE}%`),
   vatDefault: z.boolean().default(false),
+  leadFollowUpDays: z
+    .number("Vui lòng nhập số ngày")
+    .int("Số ngày phải là số nguyên")
+    .min(1, "Số ngày tối thiểu là 1")
+    .max(MAX_LEAD_FOLLOW_UP_DAYS, `Số ngày tối đa là ${MAX_LEAD_FOLLOW_UP_DAYS}`)
+    .default(DEFAULT_LEAD_FOLLOW_UP_DAYS),
 });
 
 export type ReportQuery = z.output<typeof reportQuery>;

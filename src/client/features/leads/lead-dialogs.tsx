@@ -1,18 +1,20 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, ExternalLink, Pencil, PhoneCall, RotateCcw, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ExternalLink, Pencil, PhoneCall, RotateCcw, XCircle } from "lucide-react";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Link } from "react-router";
 import { toast } from "sonner";
-import { formatDate, formatDateTime } from "@shared/format";
+import { daysBetween, formatDate, formatDateTime, vnToday } from "@shared/format";
 import { CUSTOMER_TYPE_LABELS, type CustomerType } from "@shared/labels";
 import {
   LEAD_POTENTIAL_LABELS,
   LEAD_SOURCE_LABELS,
   LEAD_STATUS_LABELS,
   LEAD_TIER_LABELS,
+  DEFAULT_LEAD_FOLLOW_UP_DAYS,
   isLeadOpen,
+  isLeadOverdue,
   type LeadPotential,
   type LeadStatus,
 } from "@shared/leads";
@@ -29,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth/use-auth";
+import { useSettings } from "@/features/settings/use-settings";
 import { useAuthorshipItems } from "@/features/users/use-user-names";
 import { useSaveForm } from "@/hooks/use-save-form";
 import { apiRequest } from "@/lib/api";
@@ -47,6 +50,42 @@ export const PotentialBadge = ({ potential }: { potential: LeadPotential }) => (
 export const LeadStatusBadge = ({ status }: { status: LeadStatus }) => (
   <StatusBadge tone={STATUS_TONES[status]}>{LEAD_STATUS_LABELS[status]}</StatusBadge>
 );
+
+/**
+ * Hạn chăm sóc theo Cài đặt (số ngày kể từ ngày bắt đầu CS). Trả về hàm cho biết khách đã chăm sóc
+ * bao nhiêu ngày nếu đã quá hạn ("Cần xử lý"), ngược lại null.
+ */
+export function useLeadOverdue() {
+  const settings = useSettings();
+  const days = settings.data?.leadFollowUpDays ?? DEFAULT_LEAD_FOLLOW_UP_DAYS;
+  const today = vnToday();
+  return (lead: Pick<Lead, "status" | "startDate">) =>
+    isLeadOverdue(lead, today, days) ? daysBetween(lead.startDate!, today) : null;
+}
+
+/** Trạng thái kèm cảnh báo "Cần xử lý · N ngày" khi khách đang chăm sóc đã quá hạn. */
+export const LeadStateBadge = ({ status, overdueDays }: { status: LeadStatus; overdueDays: number | null }) =>
+  overdueDays === null ? (
+    <LeadStatusBadge status={status} />
+  ) : (
+    <span title={`Đã chăm sóc ${overdueDays} ngày mà chưa thành khách: gọi lại, thêm vào danh sách hoặc xoá nếu không còn tiềm năng`}>
+      <StatusBadge tone="danger">
+        <AlertTriangle aria-hidden className="mr-1 size-3" />
+        Cần xử lý · {overdueDays} ngày
+      </StatusBadge>
+    </span>
+  );
+
+/** Màu nền dòng theo trạng thái trên bảng khách tiềm năng; Cần xử lý có thêm vạch đỏ bên trái. */
+export function leadRowClass(status: LeadStatus, overdue: boolean) {
+  if (overdue) return "bg-red-50 hover:bg-red-100/70 shadow-[inset_4px_0_0_var(--color-red-500)] dark:bg-red-950/40 dark:hover:bg-red-950/60";
+  return {
+    new: undefined,
+    caring: "bg-blue-50/60 hover:bg-blue-100/60 dark:bg-blue-950/30 dark:hover:bg-blue-950/50",
+    converted: "bg-emerald-50/60 hover:bg-emerald-100/60 dark:bg-emerald-950/30 dark:hover:bg-emerald-950/50",
+    lost: "bg-muted/40 text-muted-foreground",
+  }[status];
+}
 
 /** "Bắt đầu chăm sóc": Chưa liên hệ → Đang chăm sóc, ngày bắt đầu = hôm nay (dùng ở chi tiết và nút trên dòng). */
 export function useStartCare() {
@@ -271,6 +310,7 @@ export function LeadDetailDialog({ id, onEdit, onClose }: { id: number; onEdit: 
     onSuccess: () => refreshAfterChange(client, LEADS.key),
   });
   const start = useStartCare();
+  const overdueDays = useLeadOverdue();
   const lead = detail.data;
   const open = lead ? isLeadOpen(lead.status) : false;
   const canConvertTier = lead && me ? canAssignTier(me.role, lead.tier) : false;
@@ -350,7 +390,7 @@ export function LeadDetailDialog({ id, onEdit, onClose }: { id: number; onEdit: 
       {lead && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
-            <LeadStatusBadge status={lead.status} />
+            <LeadStateBadge status={lead.status} overdueDays={overdueDays(lead)} />
             <PotentialBadge potential={lead.potential} />
             <StatusBadge tone="info">{LEAD_TIER_LABELS[lead.tier]}</StatusBadge>
           </div>

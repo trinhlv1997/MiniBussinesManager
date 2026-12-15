@@ -12,6 +12,8 @@ const DashboardPage = lazy(() => import("@/pages/dashboard-page"));
 const EmployeesPage = lazy(() => import("@/pages/employees-page"));
 const CustomersPage = lazy(() => import("@/pages/customers-page"));
 const ProductsPage = lazy(() => import("@/pages/products-page"));
+const PackagingPage = lazy(() => import("@/pages/packaging-page"));
+const CashbookPage = lazy(() => import("@/pages/cashbook-page"));
 const InventoryPage = lazy(() => import("@/pages/inventory-page"));
 const ReportsPage = lazy(() => import("@/pages/reports-page"));
 const SettingsPage = lazy(() => import("@/pages/settings-page"));
@@ -66,8 +68,10 @@ export const router = createBrowserRouter([
       { path: "/chien-luoc", element: <Guard module="strategy"><StrategyPage /></Guard> },
       { path: "/khach-tiem-nang", element: <Guard module="leads"><LeadsPage /></Guard> },
       { path: "/san-pham", element: <Guard module="products"><ProductsPage /></Guard> },
+      { path: "/bao-bi", element: <Guard module="packaging"><PackagingPage /></Guard> },
       { path: "/kho", element: <Guard module="inventory"><InventoryPage /></Guard> },
       { path: "/bao-cao", element: <Guard module="reports"><ReportsPage /></Guard> },
+      { path: "/thu-chi", element: <Guard module="cashbook"><CashbookPage /></Guard> },
       { path: "/nguoi-dung", element: <Guard module="users"><UsersPage /></Guard> },
       { path: "/nhat-ky", element: <Guard module="audit"><AuditPage /></Guard> },
       { path: "/cai-dat", element: <Guard module="settings"><SettingsPage /></Guard> },

@@ -27,6 +27,12 @@ const DELETE_STATEMENTS = [
   DELETE_UNREFERENCED_TRANSACTIONS,
   DELETE_UNREFERENCED_TRANSACTIONS,
   DELETE_UNREFERENCED_TRANSACTIONS,
+  "DELETE FROM cashbook_entries",
+  // Giữ 10 danh mục mặc định do migration 0024 tạo (id 1-10), xoá danh mục test thêm vào.
+  "DELETE FROM cashbook_categories WHERE id > 10",
+  "DELETE FROM product_packaging",
+  "DELETE FROM packaging_movements",
+  "DELETE FROM packaging_items",
   "DELETE FROM products",
   "DELETE FROM product_categories",
   "DELETE FROM strategy_steps",

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, Megaphone, PhoneCall, Plus } from "lucide-react";
+import { CheckCircle2, Megaphone, PhoneCall, Plus, Trash2 } from "lucide-react";
 import { formatDate, formatNumber } from "@shared/format";
 import { LEAD_POTENTIAL_LABELS, LEAD_SOURCE_LABELS, LEAD_STATUS_LABELS, LEAD_TIER_LABELS, type LeadPotential, type LeadSource, type LeadStatus } from "@shared/leads";
 import type { CustomerTier } from "@shared/labels";
@@ -14,7 +14,7 @@ import { StatusBadge } from "@/components/common/status";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useSession } from "@/features/auth/use-auth";
-import { LEADS, LeadDetailDialog, LeadFormDialog, LeadStatusBadge, PotentialBadge, usePicOptions, useStartCare } from "@/features/leads/lead-dialogs";
+import { LEADS, LeadDetailDialog, LeadFormDialog, LeadStateBadge, PotentialBadge, leadRowClass, useLeadOverdue, usePicOptions, useStartCare } from "@/features/leads/lead-dialogs";
 import { InlineDate, InlineSelect, InlineText, useLeadInlineSave } from "@/features/leads/inline-edit";
 import { useEntityDialog } from "@/hooks/use-entity-dialog";
 import { useListParams } from "@/hooks/use-list-params";
@@ -22,8 +22,22 @@ import { apiRequest } from "@/lib/api";
 import { toQueryString, useDeleteResource, useResourceList } from "@/lib/resource";
 import { cn } from "@/lib/utils";
 
-/** Thẻ số lượng theo trạng thái (bấm để lọc) và tỷ lệ chuyển đổi = đã thành khách / (đã thành khách + không thành công). */
-function SummaryCards({ active, onPick }: { active: string; onPick: (status: LeadStatus | "") => void }) {
+/**
+ * Thẻ số lượng theo trạng thái (bấm để lọc), thẻ "Cần xử lý" (khách đang chăm sóc đã quá hạn trong Cài đặt)
+ * và tỷ lệ chuyển đổi = đã thành khách / (đã thành khách + không thành công).
+ * Viền trái của thẻ cùng màu với màu tô dòng trong bảng, làm chú thích màu luôn.
+ */
+function SummaryCards({
+  active,
+  overdue,
+  onPick,
+  onPickOverdue,
+}: {
+  active: string;
+  overdue: boolean;
+  onPick: (status: LeadStatus | "") => void;
+  onPickOverdue: () => void;
+}) {
   const summary = useQuery({ queryKey: [LEADS.key, "summary"], queryFn: () => apiRequest<LeadSummary>(`${LEADS.path}/summary`) });
   const s = summary.data;
   const closed = s ? s.converted + s.lost : 0;
@@ -33,18 +47,33 @@ function SummaryCards({ active, onPick }: { active: string; onPick: (status: Lea
       key={status}
       type="button"
       onClick={() => onPick(active === status ? "" : status)}
-      className={cn("rounded-xl border bg-card p-3 text-left transition-colors hover:bg-muted/50", active === status && "ring-2 ring-primary/50", tone)}
+      className={cn("rounded-xl border border-l-4 bg-card p-3 text-left transition-colors hover:bg-muted/50", active === status && "ring-2 ring-primary/50", tone)}
     >
       <p className="text-xs text-muted-foreground">{LEAD_STATUS_LABELS[status]}</p>
       <p className="text-xl font-semibold tabular-nums">{s ? formatNumber(s[status]) : "…"}</p>
     </button>
   );
   return (
-    <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+    <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
       {card("new", "")}
-      {card("caring", "")}
-      {card("converted", "")}
-      {card("lost", "")}
+      {card("caring", "border-l-blue-400")}
+      <button
+        type="button"
+        onClick={onPickOverdue}
+        title="Khách đang chăm sóc đã quá số ngày trong Cài đặt mà chưa thành khách"
+        className={cn(
+          "rounded-xl border border-l-4 border-l-red-500 bg-card p-3 text-left transition-colors hover:bg-muted/50",
+          overdue && "ring-2 ring-primary/50",
+          s && s.overdue > 0 && "bg-red-50 dark:bg-red-950/40",
+        )}
+      >
+        <p className="text-xs text-muted-foreground">Cần xử lý</p>
+        <p className={cn("text-xl font-semibold tabular-nums", s && s.overdue > 0 && "text-red-700 dark:text-red-400")}>
+          {s ? formatNumber(s.overdue) : "…"}
+        </p>
+      </button>
+      {card("converted", "border-l-emerald-400")}
+      {card("lost", "border-l-muted-foreground/40")}
       <Card className="gap-0 p-3">
         <p className="text-xs text-muted-foreground">Tỷ lệ chuyển đổi</p>
         <p className="text-xl font-semibold tabular-nums">{rate === null ? "—" : `${rate}%`}</p>
@@ -64,9 +93,11 @@ export default function LeadsPage() {
   const start = useStartCare();
   // Sửa nhanh ngay trên bảng (song song với nút "Sửa" mở hộp thoại đầy đủ). Lead đã thành khách thì khoá.
   const saveInline = useLeadInlineSave();
+  const overdueDays = useLeadOverdue();
   const filters = {
     search: params.get("search"),
     status: params.get("status"),
+    overdue: params.get("overdue"),
     potential: params.get("potential"),
     tier: params.get("tier"),
     source: params.get("source"),
@@ -104,7 +135,7 @@ export default function LeadsPage() {
           )}
           {/* Điện thoại: cột Trạng thái bị ẩn nên hiện ngay dưới tên. */}
           <div className="mt-1 sm:hidden">
-            <LeadStatusBadge status={row.status} />
+            <LeadStateBadge status={row.status} overdueDays={overdueDays(row)} />
           </div>
         </div>
       ),
@@ -210,7 +241,7 @@ export default function LeadsPage() {
           </InlineText>
         ),
     },
-    { key: "status", cardHidden: true, header: "Trạng thái", className: "hidden sm:table-cell", cell: (row) => <LeadStatusBadge status={row.status} /> },
+    { key: "status", cardHidden: true, header: "Trạng thái", className: "hidden sm:table-cell", cell: (row) => <LeadStateBadge status={row.status} overdueDays={overdueDays(row)} /> },
     {
       key: "actions",
       header: "",
@@ -227,6 +258,12 @@ export default function LeadsPage() {
             <Button size="sm" variant="outline" className="hidden sm:inline-flex" title="Thêm vào danh sách khách hàng" onClick={() => dialog.view(row)}>
               <CheckCircle2 aria-hidden />
               <span className="hidden 2xl:inline">Thêm vào DS</span>
+            </Button>
+          )}
+          {manages && overdueDays(row) !== null && (
+            <Button size="sm" variant="outline" className="hidden text-destructive sm:inline-flex" title="Xoá khách không còn tiềm năng" onClick={() => dialog.remove(row)}>
+              <Trash2 aria-hidden />
+              <span className="hidden 2xl:inline">Xoá</span>
             </Button>
           )}
           <RowActions
@@ -255,10 +292,15 @@ export default function LeadsPage() {
           </div>
         }
       />
-      <SummaryCards active={filters.status} onPick={(status) => params.update({ status })} />
+      <SummaryCards
+        active={filters.status}
+        overdue={filters.overdue === "1"}
+        onPick={(status) => params.update({ status, overdue: "" })}
+        onPickOverdue={() => params.update(filters.overdue === "1" ? { overdue: "" } : { overdue: "1", status: "" })}
+      />
       <Toolbar>
         <SearchInput value={filters.search} onChange={(search) => params.update({ search })} placeholder="Tìm tên, số điện thoại, ghi chú" />
-        <FilterSelect label="Trạng thái" allLabel="Mọi trạng thái" value={filters.status} options={optionsFrom(LEAD_STATUS_LABELS)} onChange={(status) => params.update({ status })} />
+        <FilterSelect label="Trạng thái" allLabel="Mọi trạng thái" value={filters.status} options={optionsFrom(LEAD_STATUS_LABELS)} onChange={(status) => params.update({ status, overdue: "" })} />
         <FilterSelect label="Tiềm năng" allLabel="Mọi mức tiềm năng" value={filters.potential} options={optionsFrom(LEAD_POTENTIAL_LABELS)} onChange={(potential) => params.update({ potential })} />
         <FilterSelect label="Loại khách" allLabel="Mọi loại khách" value={filters.tier} options={optionsFrom(LEAD_TIER_LABELS)} onChange={(tier) => params.update({ tier })} />
         <FilterSelect label="Nguồn" allLabel="Mọi nguồn" value={filters.source} options={optionsFrom(LEAD_SOURCE_LABELS)} onChange={(source) => params.update({ source })} />
@@ -282,6 +324,7 @@ export default function LeadsPage() {
         error={list.error}
         onRetry={() => list.refetch()}
         onRowClick={dialog.view}
+        rowClassName={(row) => leadRowClass(row.status, overdueDays(row) !== null)}
         emptyIcon={Megaphone}
         emptyTitle="Chưa có khách tiềm năng phù hợp"
       />

@@ -148,6 +148,34 @@
       "when": 1796394168191,
       "tag": "0020_vat",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1797346431053,
+      "tag": "0021_user_delete_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1797347058455,
+      "tag": "0022_lead_follow_up_days",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1797348262286,
+      "tag": "0023_packaging",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1797349072195,
+      "tag": "0024_cashbook",
+      "breakpoints": true
     }
   ]
 }

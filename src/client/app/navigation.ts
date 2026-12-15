@@ -8,11 +8,13 @@ import {
   History,
   LayoutDashboard,
   Package,
+  PackageOpen,
   Settings,
   UserCog,
   UserRound,
   Users,
   UsersRound,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { canAccess, type Module, type Role } from "@shared/permissions";
@@ -79,6 +81,13 @@ export const NAVIGATION: NavigationItem[] = [
     description: "Quản lý thiết bị điện, đồ điện tử, thương hiệu, bảo hành và giá bán.",
   },
   {
+    path: "/bao-bi",
+    label: "Bao bì",
+    module: "packaging",
+    icon: PackageOpen,
+    description: "Thùng, hộp, tem… đóng gói sản phẩm: tồn kho bao bì, nhập / xuất dùng và định mức theo sản phẩm.",
+  },
+  {
     path: "/kho",
     label: "Quản lý kho",
     module: "inventory",
@@ -91,6 +100,13 @@ export const NAVIGATION: NavigationItem[] = [
     module: "reports",
     icon: ChartColumn,
     description: "Thống kê nhân sự, khách hàng, sản phẩm và kho hàng.",
+  },
+  {
+    path: "/thu-chi",
+    label: "Thu - Chi",
+    module: "cashbook",
+    icon: Wallet,
+    description: "Sổ thu chi nội bộ: tiền điện, nước, mạng, thuê mặt bằng… (chỉ Admin).",
   },
   {
     path: "/nguoi-dung",

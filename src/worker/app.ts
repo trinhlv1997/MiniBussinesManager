@@ -9,9 +9,11 @@ import { apiHeaders, requireAdmin, requireModule, requireSameOrigin } from "./mi
 import { auditRoutes, userNameRoutes, userRoutes } from "./routes/admin";
 import { dashboardRoutes, reportRoutes } from "./routes/analytics";
 import { authRoutes } from "./routes/auth";
+import { cashbookRoutes } from "./routes/cashbook";
 import { inventoryRoutes } from "./routes/inventory";
 import { leadRoutes } from "./routes/leads";
 import { notificationRoutes } from "./routes/notifications";
+import { packagingRoutes } from "./routes/packaging";
 import { strategyRoutes } from "./routes/strategy";
 import { taskRoutes, teamRoutes } from "./routes/tasks";
 import {
@@ -47,13 +49,13 @@ const settingsGuard = new Hono<AppEnv>()
   .use("*", async (c, next) => (c.req.method === "GET" ? next() : requireModule("settings")(c, next)))
   .route("/", settingsRoutes);
 
-/** Sản phẩm, Danh mục: ai có module "products" cũng xem được; chỉ Quản trị / Quản lý được thêm, sửa, xoá. */
-const catalogGuard = (routes: Hono<AppEnv>) =>
+/** Sản phẩm, Danh mục, Bao bì: ai có module cũng xem được; chỉ Quản trị / Quản lý được thêm, sửa, xoá, nhập / xuất. */
+const catalogGuard = (routes: Hono<AppEnv>, module: Module = "products") =>
   new Hono<AppEnv>()
-    .use("*", requireModule("products"))
+    .use("*", requireModule(module))
     .use("*", async (c, next) => {
       if (c.req.method !== "GET" && !canManageCatalog(c.get("admin").role)) {
-        throw new ApiError(403, "FORBIDDEN", "Nhân viên chỉ được xem sản phẩm và danh mục");
+        throw new ApiError(403, "FORBIDDEN", "Nhân viên chỉ được xem, không được thêm, sửa, xoá");
       }
       await next();
     })
@@ -71,9 +73,11 @@ app.route("/customers", guarded("customers", customerRoutes));
 app.route("/leads", guarded("leads", leadRoutes));
 app.route("/products", catalogGuard(productRoutes));
 app.route("/product-categories", catalogGuard(categoryRoutes));
+app.route("/packaging", catalogGuard(packagingRoutes, "packaging"));
 app.route("/inventory", guarded("inventory", inventoryRoutes));
 app.route("/dashboard", guarded("dashboard", dashboardRoutes));
 app.route("/reports", guarded("reports", reportRoutes));
+app.route("/cashbook", guarded("cashbook", cashbookRoutes));
 app.route("/settings", settingsGuard);
 app.route("/users", guarded("users", userRoutes));
 app.route("/audit-logs", guarded("audit", auditRoutes));

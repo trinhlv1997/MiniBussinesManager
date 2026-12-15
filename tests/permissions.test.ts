@@ -287,6 +287,45 @@ describe("user management", () => {
     const audit = await data<Page<{ action: string }>>(await as(admin).get(`/api/audit-logs?entityType=admin_user&entityId=${a.userId}`));
     expect(audit.items.map((i) => i.action)).toContain("user.password_reset");
   });
+  it("deletes non-admin accounts but never an admin", async () => {
+    const a = await employeeAccount("nv.a", "Nhân viên A");
+    expect((await as(a.cookie).send(`/api/users/${a.userId}`, "DELETE")).status).toBe(403);
+
+    expect((await as(admin).send(`/api/users/${a.userId}`, "DELETE")).status).toBe(200);
+    expect((await as(a.cookie).get("/api/customers")).status).toBe(401);
+    expect((await api("/api/auth/login", { body: { username: "nv.a", password: PASSWORD } })).status).toBe(401);
+    const users = await data<{ username: string }[]>(await as(admin).get("/api/users"));
+    expect(users.map((u) => u.username)).toEqual(["admin"]);
+    const audit = await data<Page<{ action: string }>>(await as(admin).get(`/api/audit-logs?entityType=admin_user&entityId=${a.userId}`));
+    expect(audit.items.map((i) => i.action)).toContain("user.delete");
+
+    const second = await data<{ id: number }>(await as(admin).send("/api/users", "POST", { username: "admin2", displayName: "Admin 2", password: PASSWORD, role: "admin" }));
+    for (const id of [1, second.id]) {
+      const blocked = await as(admin).send(`/api/users/${id}`, "DELETE");
+      expect(blocked.status).toBe(409);
+      expect(await blocked.json()).toMatchObject({ error: { code: "USER_IS_ADMIN" } });
+    }
+    expect((await as(admin).send("/api/users/9999", "DELETE")).status).toBe(404);
+  });
+
+  it("keeps accounts that are on stock documents or assigned tasks", async () => {
+    const a = await employeeAccount("nv.a", "Nhân viên A");
+    const b = await employeeAccount("nv.b", "Nhân viên B");
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO product_categories (id, code, name) VALUES (1, 'DM1', 'Chung')"),
+      env.DB.prepare("INSERT INTO products (id, sku, name, category_id, unit, cost_price, sale_price) VALUES (1, 'SP1', 'Bóng đèn', 1, 'Cái', 1000, 2000)"),
+      env.DB.prepare("INSERT INTO inventory_transactions (id, code, type, status, transaction_date, created_by) VALUES (1, 'PN-1', 'import', 'draft', '2026-01-01', ?)").bind(a.userId),
+      env.DB.prepare("INSERT INTO inventory_transaction_items (transaction_id, product_id, quantity_delta, unit_price) VALUES (1, 1, 5, 1000)"),
+      env.DB.prepare("UPDATE inventory_transactions SET status = 'confirmed', confirmed_at = '2026-01-01T00:00:00Z' WHERE id = 1"),
+      env.DB.prepare("INSERT INTO tasks (title, assignee_id, due_date) VALUES ('Việc', ?, '2026-01-02')").bind(b.userId),
+    ]);
+    const stock = await as(admin).send(`/api/users/${a.userId}`, "DELETE");
+    expect(stock.status).toBe(409);
+    expect(await stock.json()).toMatchObject({ error: { code: "USER_HAS_INVENTORY_HISTORY" } });
+    const task = await as(admin).send(`/api/users/${b.userId}`, "DELETE");
+    expect(task.status).toBe(409);
+    expect(await task.json()).toMatchObject({ error: { code: "USER_HAS_TASKS" } });
+  });
 });
 
 describe("password length rule", () => {

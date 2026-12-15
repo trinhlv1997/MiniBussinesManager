@@ -1,8 +1,9 @@
-import type { Content, TableCell, TDocumentDefinitions, TVirtualFileSystem } from "pdfmake/interfaces";
+import type { Content, TableCell, TDocumentDefinitions } from "pdfmake/interfaces";
 import { formatNumber } from "@shared/format";
 import { vndInWords } from "@shared/number-words";
 import type { CompanySettings, CustomerDetail, InventoryTransactionDetail } from "@shared/types";
 import { apiRequest } from "@/lib/api";
+import { loadPdfMake, logoForPdf } from "@/lib/pdf";
 
 /**
  * Phiếu xuất kho bán hàng chỉ dành cho phiếu xuất đã xác nhận, giao cho khách hàng và chưa bị đảo ngược —
@@ -244,37 +245,6 @@ export function buildInvoiceDefinition({ document, company, customer, logo }: In
   };
 }
 
-
-/** pdfmake chỉ đọc PNG/JPEG: logo WebP (hoặc khác) được vẽ lại thành PNG. */
-async function logoForPdf(logo: string | null): Promise<string | null> {
-  if (!logo) return null;
-  if (/^data:image\/(png|jpe?g);base64,/.test(logo)) return logo;
-  try {
-    const image = new Image();
-    image.src = logo;
-    await image.decode();
-    const canvas = document.createElement("canvas");
-    canvas.width = image.naturalWidth;
-    canvas.height = image.naturalHeight;
-    canvas.getContext("2d")?.drawImage(image, 0, 0);
-    return canvas.toDataURL("image/png");
-  } catch {
-    return null; // logo hỏng thì bỏ qua, phiếu vẫn xuất được
-  }
-}
-
-async function loadPdfMake() {
-  // Tải động: ~1,7 MB thư viện + font chỉ được tải khi người dùng bấm in phiếu.
-  const [pdfMakeModule, vfsModule] = await Promise.all([
-    import("pdfmake/build/pdfmake"),
-    import("pdfmake/build/vfs_fonts"),
-  ]);
-  const pdfMake = (pdfMakeModule as unknown as { default?: typeof pdfMakeModule }).default ?? pdfMakeModule;
-  // vfs_fonts là module CommonJS (`module.exports = vfs`); tuỳ bundler nó nằm ở `.default` hoặc chính module.
-  const vfs = ((vfsModule as { default?: TVirtualFileSystem }).default ?? vfsModule) as TVirtualFileSystem;
-  pdfMake.addVirtualFileSystem(vfs);
-  return pdfMake;
-}
 
 async function createInvoicePdf(document: InventoryTransactionDetail, company: CompanySettings) {
   if (!canExportInvoice(document)) throw new Error("Chỉ in phiếu cho phiếu xuất đã xác nhận giao cho khách hàng.");

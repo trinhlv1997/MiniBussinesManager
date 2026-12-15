@@ -1,4 +1,4 @@
-import { FolderTree, Package, Plus } from "lucide-react";
+import { FileText, FolderTree, Package, Plus } from "lucide-react";
 import { useState } from "react";
 import { formatNumber, formatVnd } from "@shared/format";
 import { priceForTier } from "@shared/pricing";
@@ -20,6 +20,7 @@ import { ProductStatusBadge, StockBadge } from "@/components/common/status";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/auth/use-auth";
 import { CategoryDialog } from "@/features/products/category-dialog";
+import { PriceListDialog } from "@/features/products/price-list-dialog";
 import {
   CATEGORIES,
   PRODUCTS,
@@ -42,6 +43,7 @@ export default function ProductsPage() {
   // Nhân viên không xem giá phân phối (NPP): bỏ phần "PP …" ở cột Giá bán.
   const seesDistributor = me ? canSeeDistributorPrice(me.role) : false;
   const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const [priceListOpen, setPriceListOpen] = useState(false);
   const categories = useCategories();
   const list = useResourceList<Product>(PRODUCTS.key, PRODUCTS.path, params.values);
   const remove = useDeleteResource(PRODUCTS.key, PRODUCTS.path, ["inventory", CATEGORIES.key]);
@@ -155,6 +157,10 @@ export default function ProductsPage() {
                 Danh mục
               </Button>
             )}
+            <Button variant="outline" onClick={() => setPriceListOpen(true)}>
+              <FileText aria-hidden />
+              Bảng giá
+            </Button>
             <ExportButton path={`/products/export${toQueryString(filters)}`} fileName="san-pham" />
             {manages && (
               <Button onClick={dialog.create}>
@@ -208,6 +214,14 @@ export default function ProductsPage() {
       />
 
       {categoriesOpen && <CategoryDialog onClose={() => setCategoriesOpen(false)} />}
+      {priceListOpen && (
+        <PriceListDialog
+          search={filters.search}
+          categoryId={filters.categoryId}
+          categoryName={categories.data?.find((category) => String(category.id) === filters.categoryId)?.name ?? null}
+          onClose={() => setPriceListOpen(false)}
+        />
+      )}
       {dialog.mode === "create" && <ProductFormDialog onClose={dialog.close} />}
       {dialog.mode === "edit" && <ProductFormDialog id={dialog.row?.id} onClose={dialog.close} />}
       {dialog.mode === "view" && dialog.row && (
