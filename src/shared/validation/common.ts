@@ -62,6 +62,11 @@ export const dateString = z
   .string("Vui lòng chọn ngày")
   .refine(isRealDate, { message: "Ngày không hợp lệ" });
 
+/** Giờ trong ngày "HH:MM" (24 giờ). */
+export const TIME_OF_DAY = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const timeOfDay = (label: string) =>
+  z.string(`Vui lòng nhập ${label}`).regex(TIME_OF_DAY, `${label[0]!.toUpperCase()}${label.slice(1)} không hợp lệ (HH:MM)`);
+
 export const pastOrTodayDate = dateString.refine((value) => value <= vnToday(), {
   message: "Ngày không được ở tương lai",
 });

@@ -13,7 +13,7 @@ import {
 import { settingsSchema } from "@shared/validation/reports";
 import { createDb } from "../../db/client";
 import type { AppEnv } from "../env";
-import { ok, parseJson } from "../lib/http";
+import { clientIp, ok, parseJson } from "../lib/http";
 import { parseId, parseQuery, resourceRoutes } from "../lib/resource-routes";
 import {
   CUSTOMER_EXPORT,
@@ -52,7 +52,7 @@ import { getSettings, saveSettings } from "../services/settings";
 import { getProductPackaging, setProductPackaging } from "../services/packaging";
 import { maskProductPackaging } from "./packaging";
 import { productPackagingSchema } from "@shared/validation/packaging";
-import { canSeeCostPrice, canSeeDistributorPrice } from "@shared/permissions";
+import { canAccess, canSeeCostPrice, canSeeDistributorPrice } from "@shared/permissions";
 import { maskProduct, withoutCostSort } from "../lib/cost-visibility";
 
 export const employeeRoutes = resourceRoutes({
@@ -139,7 +139,13 @@ export const categoryRoutes = new Hono<AppEnv>()
   });
 
 export const settingsRoutes = new Hono<AppEnv>()
-  .get("/", async (c) => ok(c, await getSettings(createDb(c.env.DB))))
+  .get("/", async (c) => {
+    const settings = await getSettings(createDb(c.env.DB));
+    // IP văn phòng chỉ Admin cần (để cấu hình); người khác không cần biết.
+    return ok(c, canAccess(c.get("admin").role, "settings") ? settings : { ...settings, officeIps: [] });
+  })
+  /** IP của chính người đang xem, để Admin thêm nhanh IP wifi văn phòng. */
+  .get("/my-ip", (c) => ok(c, { ip: clientIp(c) }))
   .put("/", async (c) => {
     const input = await parseJson(c, settingsSchema);
     return ok(c, await saveSettings(createDb(c.env.DB), c.get("admin"), input));

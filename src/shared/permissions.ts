@@ -16,6 +16,7 @@ export const MODULES = [
   "dashboard",
   "strategy",
   "tasks",
+  "attendance",
   "teams",
   "employees",
   "customers",
@@ -35,13 +36,28 @@ const ROLE_MODULES: Record<Role, readonly Module[]> = {
   admin: MODULES,
   // Quản lý: như Nhân viên + Báo cáo, và quản lý công việc của nhóm mình (xem shared/tasks.ts).
   // "teams" với Quản lý: chỉ xem nhóm mình và thêm / bớt thành viên (services/teams.ts kiểm tra).
-  manager: ["strategy", "tasks", "teams", "customers", "leads", "products", "packaging", "inventory", "reports"],
-  employee: ["strategy", "tasks", "customers", "leads", "products", "packaging", "inventory"],
+  manager: ["strategy", "tasks", "attendance", "teams", "customers", "leads", "products", "packaging", "inventory", "reports"],
+  employee: ["strategy", "tasks", "attendance", "customers", "leads", "products", "packaging", "inventory"],
 };
 
 export function canAccess(role: Role | null | undefined, module: Module): boolean {
   return Boolean(role && ROLE_MODULES[role].includes(module));
 }
+
+/**
+ * Chức năng bật / tắt trong Cài đặt (mặc định tắt). Khi tắt, không vai trò nào dùng được, kể cả Admin:
+ * server chặn API (app.ts), giao diện ẩn menu, trang và mục hướng dẫn (useCan).
+ */
+export type FeatureFlags = { attendanceEnabled: boolean };
+const FEATURE_OF: Partial<Record<Module, keyof FeatureFlags>> = { attendance: "attendanceEnabled" };
+export const isFeatureModule = (module: Module) => module in FEATURE_OF;
+export function isModuleEnabled(module: Module, flags: FeatureFlags | undefined): boolean {
+  const flag = FEATURE_OF[module];
+  return !flag || Boolean(flags?.[flag]);
+}
+
+/** Chấm công: ai cũng xem bảng công trong phạm vi của mình; chỉ Admin nhập tay / sửa / xoá. */
+export const canEditAttendance = (role: Role) => role === "admin";
 
 /**
  * Phạm vi khách hàng: vai trò "employee" chỉ thấy khách mình được phân công chăm sóc

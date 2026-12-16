@@ -1,6 +1,7 @@
 import {
   BookOpen,
   Boxes,
+  CalendarCheck,
   ClipboardList,
   Compass,
   Megaphone,
@@ -17,7 +18,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-import { canAccess, type Module, type Role } from "@shared/permissions";
+import type { Module } from "@shared/permissions";
 
 export type NavigationItem = {
   path: string;
@@ -44,6 +45,13 @@ export const NAVIGATION: NavigationItem[] = [
     module: "tasks",
     icon: ClipboardList,
     description: "Giao việc, theo dõi tiến độ trên bảng Kanban.",
+  },
+  {
+    path: "/cham-cong",
+    label: "Chấm công",
+    module: "attendance",
+    icon: CalendarCheck,
+    description: "Chấm công Vào / Ra hằng ngày và bảng công theo tháng.",
   },
   {
     path: "/chien-luoc",
@@ -151,11 +159,14 @@ export const NAVIGATION: NavigationItem[] = [
   },
 ];
 
-export const visibleNavigation = (role: Role | undefined) =>
-  NAVIGATION.filter((item) => !item.hidden && (!item.module || canAccess(role, item.module)));
+/** `can` là useCan(): quyền theo vai trò và chức năng đang bật trong Cài đặt. */
+type Can = (module: Module) => boolean;
+
+export const visibleNavigation = (can: Can) =>
+  NAVIGATION.filter((item) => !item.hidden && (!item.module || can(item.module)));
 
 /** Trang đầu tiên vai trò được vào (Quản lý / Nhân viên không có Tổng quan nên vào Công việc). */
-export const homePathFor = (role: Role | undefined) => visibleNavigation(role)[0]?.path ?? "/tai-khoan";
+export const homePathFor = (can: Can) => visibleNavigation(can)[0]?.path ?? "/tai-khoan";
 
 export function findNavigationItem(pathname: string): NavigationItem | undefined {
   return NAVIGATION.find((item) =>

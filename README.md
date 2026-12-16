@@ -63,7 +63,8 @@ Mọi phản hồi có dạng `{ "success": true, "data": ... }` hoặc `{ "succ
 | Xử lý phiếu | `POST /api/inventory/transactions/:id/confirm`, `/cancel`, `/reverse` |
 | Tổng quan | `/api/dashboard/summary`, `/api/dashboard/charts` |
 | Báo cáo | `/api/reports/employees`, `/customers`, `/products`, `/inventory`, thêm `/export` để tải file Excel (.xlsx) |
-| Cài đặt | `GET` và `PUT /api/settings` |
+| Cài đặt | `GET` và `PUT /api/settings`, `GET /api/settings/my-ip` |
+| Chấm công (bật trong Cài đặt) | `GET /api/attendance/today`, `POST /api/attendance/check-in`, `/check-out`, `GET /api/attendance/timesheet?month=YYYY-MM`, `/timesheet/export`, `PUT /api/attendance/records` và `DELETE /api/attendance/records/:id` (Admin) |
 | Người dùng (Admin) | `/api/users`, `PUT` / `DELETE /api/users/:id`, `POST /api/users/:id/reset-password` |
 
 ## Triển khai lên Cloudflare
@@ -131,7 +132,7 @@ Quyền được định nghĩa ở một chỗ duy nhất, `src/shared/permissi
 - **Người dùng** (Admin): tạo tài khoản, chọn vai trò, gắn với hồ sơ nhân viên (mỗi nhân viên tối đa một tài khoản), khoá / mở khoá, đặt lại mật khẩu, xoá tài khoản. Tài khoản Admin, tài khoản đã thao tác trên phiếu kho đã khoá hoặc đang được giao công việc không xoá được (trigger `trg_admin_users_delete_guard`); khi đó hãy khoá. Xoá tài khoản thì nhật ký mất tên người làm, nên ưu tiên khoá với người nghỉ việc. Hệ thống luôn giữ ít nhất một Admin đang hoạt động; không ai tự khoá hay tự hạ quyền mình.
 - **Ai làm, lúc nào:** nhân viên, khách hàng, sản phẩm, danh mục lưu `created_by` / `updated_by`; phiếu kho thêm `confirmed_by`. Cửa sổ chi tiết hiện "Tạo bởi … · thời gian" và "Sửa lần cuối …"; danh sách phiếu kho có cột Người lập. Dữ liệu cũ được điền lại từ nhật ký khi chạy migration 0010.
 - **Nhật ký hoạt động** (Admin): mọi thao tác thêm / sửa / xoá, lập / xác nhận / huỷ / đảo ngược phiếu, đăng nhập, đổi mật khẩu, quản lý tài khoản; lọc theo người, đối tượng, khoảng ngày; xuất Excel. Admin còn thấy "Lịch sử thay đổi" trong cửa sổ chi tiết từng bản ghi.
-- **Nhật ký chỉ giữ 30 ngày gần nhất** (`AUDIT_RETENTION_DAYS` trong `src/shared/audit.ts`). Cron Trigger trong `wrangler.jsonc` chạy lúc 02:00 giờ Việt Nam mỗi ngày (`scheduled` trong `src/worker/index.ts`), xoá nhật ký cũ hơn 30 ngày cùng phiên đăng nhập hết hạn. Người tạo / sửa cuối trên bản ghi và lần đăng nhập cuối của tài khoản lưu riêng nên không mất. Cần giữ lâu hơn thì xuất Excel nhật ký trước khi hết hạn. Cron chỉ chạy trên bản đã deploy; khi phát triển, test `tests/maintenance.test.ts` gọi trực tiếp tác vụ này.
+- **Nhật ký chỉ giữ 30 ngày gần nhất** (`AUDIT_RETENTION_DAYS` trong `src/shared/audit.ts`). Cron Trigger trong `wrangler.jsonc` chạy lúc 02:00 giờ Việt Nam mỗi ngày (`scheduled` trong `src/worker/index.ts`), xoá nhật ký cũ hơn 30 ngày, chấm công cũ hơn 90 ngày và phiên đăng nhập hết hạn. Người tạo / sửa cuối trên bản ghi và lần đăng nhập cuối của tài khoản lưu riêng nên không mất. Cần giữ lâu hơn thì xuất Excel nhật ký trước khi hết hạn. Cron chỉ chạy trên bản đã deploy; khi phát triển, test `tests/maintenance.test.ts` gọi trực tiếp tác vụ này.
 - Mọi tài khoản tự đổi mật khẩu ở **Tài khoản của tôi** (menu ở góc phải).
 
 Thêm vai trò mới: khai báo trong `ROLES`, `ROLE_LABELS`, `ROLE_MODULES` của `src/shared/permissions.ts` và cập nhật CHECK `admin_users_role_check` bằng một migration.
@@ -154,6 +155,23 @@ Thêm vai trò mới: khai báo trong `ROLES`, `ROLE_LABELS`, `ROLE_MODULES` c�
 Mỗi sản phẩm có **Giá phân phối**, **Giá đại lý** và **Giá khách lẻ**. Để trống giá phân phối / đại lý nghĩa là bằng giá lẻ (lưu NULL, tính lúc dùng, nên đổi giá lẻ thì hai giá này đổi theo).
 
 Khi lập phiếu xuất, đơn giá tự điền theo hạng của khách nhận hàng: VIP → giá phân phối, Bình thường → giá đại lý, Cơ bản → giá lẻ; xuất cho nhân viên dùng giá lẻ. Đổi khách thì các dòng tự cập nhật, trừ dòng đã gõ giá tay (xoá trống ô giá để quay về giá theo hạng). Server áp dụng cùng quy tắc (`src/shared/pricing.ts`) khi một dòng không có đơn giá.
+
+## Chấm công
+
+Bật bằng ô **Sử dụng chức năng Chấm công** trong Cài đặt (mặc định tắt). Khi tắt, menu và mục hướng dẫn bị ẩn và API `/api/attendance/*` trả 403 `FEATURE_DISABLED` với mọi vai trò. Cờ khai báo ở `FeatureFlags` trong `src/shared/permissions.ts`, giao diện đọc qua `useCan`.
+
+- Quy tắc nằm ở `src/shared/attendance.ts`, dùng chung cho server và giao diện. Làm từ thứ 2 đến thứ 7.
+- **Giờ làm** gồm giờ bắt đầu và kết thúc của ca sáng và ca chiều, mặc định 8:00–12:00 và 13:00–17:00. **Khung chấm công** cho phép bấm sớm hoặc muộn ± 15, 30, 45 hoặc 60 phút, mặc định 30. Cả hai đặt trong Cài đặt, lưu ở `company_settings` (migration `0027`). Server từ chối giờ không tăng dần hoặc khung bị chồng (`scheduleProblem`).
+- Mỗi ngày bấm Vào một lần, quanh đầu ca sáng hoặc đầu ca chiều, và Ra một lần, quanh cuối ca sáng hoặc cuối ca chiều. Ngoài khung giờ thì không bấm được.
+- Công: Vào sáng và Ra chiều được 1. Ra trưa hoặc Vào trưa được 0,5. Có Vào mà chưa Ra được 0 (thiếu giờ ra). Công không lưu sẵn mà được tính từ giờ Vào / Ra theo giờ làm hiện tại mỗi khi xem bảng công, nên đổi giờ làm giữa tháng sẽ tính lại cả những ngày đã chấm.
+- Giờ lấy theo server (giờ Việt Nam). Mạng được kiểm tra bằng `CF-Connecting-IP` so với **IP wifi văn phòng** khai báo trong Cài đặt. Để trống danh sách IP thì không kiểm tra mạng. Chỉ Admin đọc được danh sách IP.
+- Phạm vi xem: Nhân viên xem bảng công của mình, Quản lý xem của mình và thành viên nhóm (được xuất Excel), Admin xem tất cả. Chỉ Admin được nhập tay, sửa hoặc xoá (`canEditAttendance`), và mỗi lần đều ghi vào nhật ký kèm lý do.
+- Bảng `attendance_records` (migration `0026`) lưu mỗi nhân viên một dòng mỗi ngày.
+- **Ngày nghỉ** (lễ, Tết…) khai báo trong Cài đặt theo từng đợt (từ ngày, đến ngày, tên), lưu JSON ở `company_settings.holidays` (migration `0028`). Ngày nghỉ được xử lý như Chủ nhật: không bấm chấm công được, không tính vào công chuẩn, không tính vắng. Admin vẫn nhập tay được nếu có người đi làm. Lịch nghỉ năm 2027 được điền sẵn bằng migration `0029` (chỉ khi danh sách ngày nghỉ còn trống). Từ năm 2028, Admin tự thêm trong Cài đặt.
+- **Tháng làm việc (kỳ công)** bắt đầu từ ngày 1–28 (`work_month_start_day`). Bắt đầu ngày 15 thì kỳ "tháng 11" là 15/10–14/11: kỳ được đặt tên theo tháng kết thúc (`workPeriod`, `periodOf`). Bảng công, tổng công và Excel đều tính theo kỳ này.
+- **Chỉ giữ 90 ngày gần nhất** (`ATTENDANCE_RETENTION_DAYS`, tính cả hôm nay). Cron hằng đêm (`runMaintenance`) xoá phần cũ hơn, mỗi đêm tối đa 2.000 dòng (`MAX_ATTENDANCE_DELETE`). API từ chối xem hoặc sửa tháng / ngày ngoài khoảng này, và giao diện không cho lùi về trước. Cần giữ lâu hơn thì xuất Excel bảng công trước khi hết hạn.
+- **Hiệu năng trên gói Free:** 20 nhân viên × 90 ngày là khoảng 1.800 dòng. Mỗi lần xem bảng công đọc tối đa khoảng 600 dòng qua chỉ mục `work_date`, mỗi lần bấm Vào / Ra ghi 1 dòng, và công được tính trong Worker trên vài trăm dòng (đo trên máy khoảng 9 ms mỗi lần gọi API).
+- `npm run db:seed:local` thêm chấm công mẫu 60 ngày gần nhất cho NV0001–NV0010 và bật chức năng, chỉ khi bảng chấm công còn trống (`scripts/attendance-demo.ts`). Hôm nay để trống để thử nút chấm công.
 
 ## Xuất Excel
 

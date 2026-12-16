@@ -42,6 +42,7 @@ const DELETE_STATEMENTS = [
   "DELETE FROM leads",
   "DELETE FROM customer_notes",
   "DELETE FROM customers",
+  "DELETE FROM attendance_records",
   "DELETE FROM employees",
   "DELETE FROM company_settings",
   "DELETE FROM audit_logs",

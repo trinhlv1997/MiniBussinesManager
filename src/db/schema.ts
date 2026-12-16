@@ -16,6 +16,7 @@ import { DEFAULT_LEAD_FOLLOW_UP_DAYS, LEAD_POTENTIALS, LEAD_SOURCES, LEAD_STATUS
 import { STRATEGY_COLORS, STRATEGY_ICONS } from "../shared/strategy";
 import { PACKAGING_MOVEMENT_TYPES } from "../shared/packaging";
 import { CASHBOOK_TYPES, PAYMENT_METHODS } from "../shared/cashbook";
+import { ATTENDANCE_SOURCES, DEFAULT_SCHEDULE } from "../shared/attendance";
 
 /**
  * Conventions
@@ -358,9 +359,53 @@ export const companySettings = sqliteTable(
     vatDefault: integer("vat_default", { mode: "boolean" }).notNull().default(false),
     /** Khách tiềm năng đang chăm sóc quá số ngày này (tính từ ngày bắt đầu CS) thì báo "Cần xử lý". */
     leadFollowUpDays: integer("lead_follow_up_days").notNull().default(DEFAULT_LEAD_FOLLOW_UP_DAYS),
+    /** Bật chức năng Chấm công (shared/permissions.ts FeatureFlags). */
+    attendanceEnabled: integer("attendance_enabled", { mode: "boolean" }).notNull().default(false),
+    /** IP wifi văn phòng được phép chấm công, mỗi dòng một IP; rỗng = không kiểm tra. Chỉ Admin đọc. */
+    officeIps: text("office_ips").notNull().default(""),
+    /** Giờ làm việc "HH:MM" và khung chấm công ± phút (shared/attendance.ts WorkSchedule). */
+    workMorningStart: text("work_morning_start").notNull().default(DEFAULT_SCHEDULE.morningStart),
+    workMorningEnd: text("work_morning_end").notNull().default(DEFAULT_SCHEDULE.morningEnd),
+    workAfternoonStart: text("work_afternoon_start").notNull().default(DEFAULT_SCHEDULE.afternoonStart),
+    workAfternoonEnd: text("work_afternoon_end").notNull().default(DEFAULT_SCHEDULE.afternoonEnd),
+    attendanceWindowMinutes: integer("attendance_window_minutes").notNull().default(DEFAULT_SCHEDULE.windowMinutes),
+    /** Ngày nghỉ dạng JSON [{ from, to, name }] (vài chục dòng, đọc cả cụm cùng Cài đặt). */
+    holidays: text("holidays").notNull().default("[]"),
+    /** Ngày bắt đầu kỳ công 1-28 (1 = tháng dương lịch). */
+    workMonthStartDay: integer("work_month_start_day").notNull().default(DEFAULT_SCHEDULE.monthStartDay),
     ...timestamps,
   },
   (t) => [check("company_settings_single_row", sql`${t.id} = 1`)],
+);
+
+/**
+ * Chấm công (shared/attendance.ts): mỗi nhân viên một dòng mỗi ngày, giờ Vào / Ra là UTC ISO.
+ * Công không lưu sẵn mà tính từ giờ Vào / Ra khi xem bảng công.
+ */
+export const attendanceRecords = sqliteTable(
+  "attendance_records",
+  {
+    id: integer("id").primaryKey(),
+    employeeId: integer("employee_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "cascade" }),
+    workDate: text("work_date").notNull(),
+    checkInAt: text("check_in_at").notNull(),
+    checkOutAt: text("check_out_at"),
+    checkInIp: text("check_in_ip"),
+    checkOutIp: text("check_out_ip"),
+    /** self = nhân viên tự bấm; admin = Admin nhập tay hoặc đã sửa. */
+    source: text("source", { enum: ATTENDANCE_SOURCES }).notNull().default("self"),
+    note: text("note"),
+    ...authorship,
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("attendance_employee_day_unique").on(t.employeeId, t.workDate),
+    index("attendance_work_date_idx").on(t.workDate),
+    check("attendance_source_check", sql`${t.source} IN ('self', 'admin')`),
+    check("attendance_out_after_in_check", sql`${t.checkOutAt} IS NULL OR ${t.checkOutAt} > ${t.checkInAt}`),
+  ],
 );
 
 /** Nhóm làm việc: một Quản lý phụ trách, nhiều thành viên. Quản lý thấy và giao việc cho thành viên nhóm mình. */

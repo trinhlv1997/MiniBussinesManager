@@ -28,3 +28,6 @@ export async function parseJson<T extends z.ZodType>(
   if (!result.success) throw validationError(result.error);
   return result.data;
 }
+
+/** IP của người gửi (Cloudflare điền header này); null khi chạy ngoài Cloudflare mà không có header. */
+export const clientIp = (c: Context<AppEnv>) => c.req.header("cf-connecting-ip") ?? null;

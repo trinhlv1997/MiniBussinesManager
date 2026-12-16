@@ -6,6 +6,7 @@ import { vnToday } from "../src/shared/format";
 import { toSearchText } from "../src/shared/text";
 import { newPasswordSchema, usernameSchema } from "../src/shared/validation/auth";
 import { hashPassword } from "../src/worker/lib/password";
+import { buildAttendanceDemoSql } from "./attendance-demo";
 import { buildDemoSql } from "./demo-data";
 
 /**
@@ -61,19 +62,30 @@ function executeSql(sql: string) {
   }
 }
 
-/** Ledger rows cannot be overwritten, so demo data is only added to an empty database. */
-function hasBusinessData(): boolean {
-  const output = execFileSync(
-    "npx",
-    [
-      "wrangler", "d1", "execute", "DB", target, "--json", "--command",
-      `SELECT (SELECT COUNT(*) FROM products) + (SELECT COUNT(*) FROM inventory_transactions)
-        + (SELECT COUNT(*) FROM employees) + (SELECT COUNT(*) FROM customers) AS total`,
-    ],
-    { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
-  );
+/** Runs one `SELECT ... AS total` and returns the number. */
+function countRows(sql: string): number {
+  const output = execFileSync("npx", ["wrangler", "d1", "execute", "DB", target, "--json", "--command", sql], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "inherit"],
+  });
   const [result] = JSON.parse(output) as { results: { total: number }[] }[];
-  return (result?.results[0]?.total ?? 0) > 0;
+  return result?.results[0]?.total ?? 0;
+}
+
+/** Ledger rows cannot be overwritten, so demo data is only added to an empty database. */
+const hasBusinessData = () =>
+  countRows(`SELECT (SELECT COUNT(*) FROM products) + (SELECT COUNT(*) FROM inventory_transactions)
+    + (SELECT COUNT(*) FROM employees) + (SELECT COUNT(*) FROM customers) AS total`) > 0;
+
+/** Chấm công mẫu ~60 ngày gần nhất và bật chức năng Chấm công (chỉ khi bảng chấm công còn trống). */
+function seedAttendanceDemo() {
+  if (countRows("SELECT COUNT(*) AS total FROM attendance_records") > 0) {
+    console.log("Đã có dữ liệu chấm công, bỏ qua chấm công mẫu.");
+    return;
+  }
+  executeSql(`${buildAttendanceDemoSql(vnToday())}
+UPDATE company_settings SET attendance_enabled = 1 WHERE id = 1;`);
+  console.log("Đã thêm chấm công mẫu 60 ngày gần nhất và bật chức năng Chấm công.");
 }
 
 function seedDemoData() {
@@ -93,6 +105,7 @@ VALUES (1, 'Công ty TNHH Thiết bị Điện An Phát', 'Điện An Phát', '2
 if (demoOnly) {
   executeSql(COMPANY_SQL);
   seedDemoData();
+  seedAttendanceDemo();
 } else {
   const fileEnv = readEnvFile(remote ? ".env" : ".dev.vars");
   const setting = (name: string) => process.env[name] ?? fileEnv[name];
@@ -143,6 +156,7 @@ ${resetDemoAccountSql(DEMO_STAFF_USERNAME, staffHash, "employee")}`);
     await seedTaskDemo(required(setting("PASSWORD_PEPPER"), "PASSWORD_PEPPER"));
     seedLeadDemo();
     seedPackagingDemo();
+    seedAttendanceDemo();
   }
 }
 

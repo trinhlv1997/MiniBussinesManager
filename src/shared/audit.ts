@@ -51,6 +51,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   // Sửa dữ liệu trực tiếp trên DB theo yêu cầu (vd áp VAT cho phiếu đã xác nhận trước khi có tính năng VAT).
   "inventory.vat_backfill": "Bổ sung thuế VAT cho phiếu",
   "settings.update": "Sửa thông tin công ty",
+  "attendance.update": "Nhập tay / sửa chấm công",
+  "attendance.delete": "Xoá ngày chấm công",
   "task.create": "Tạo công việc",
   "task.update": "Sửa công việc",
   "task.delete": "Xoá công việc",
@@ -84,6 +86,7 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   cashbook_category: "Danh mục thu chi",
   inventory_transaction: "Phiếu kho",
   company_settings: "Cài đặt",
+  attendance: "Chấm công",
   task: "Công việc",
   team: "Nhóm",
   lead: "Khách tiềm năng",

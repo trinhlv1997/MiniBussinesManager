@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AdminProfile } from "@shared/api";
-import { canAccess, type Module } from "@shared/permissions";
+import { canAccess, isModuleEnabled, type Module } from "@shared/permissions";
 import type { ChangePasswordInput, LoginInput } from "@shared/validation/auth";
 import { flagLoginNotifications } from "@/features/notifications/use-notifications";
+import { useSettings } from "@/features/settings/use-settings";
 import { ApiClientError, apiRequest } from "@/lib/api";
 
 export const SESSION_KEY = ["auth", "session"] as const;
@@ -51,8 +52,12 @@ export function useChangePassword() {
   });
 }
 
-/** Kiểm tra quyền theo chức năng cho tài khoản đang đăng nhập (giao diện chỉ ẩn/hiện; server mới là nơi chặn thật). */
+/**
+ * Kiểm tra quyền theo chức năng cho tài khoản đang đăng nhập, gồm cả chức năng bật / tắt trong Cài đặt
+ * (giao diện chỉ ẩn/hiện; server mới là nơi chặn thật).
+ */
 export function useCan() {
   const { data } = useSession();
-  return (module: Module) => canAccess(data?.role, module);
+  const { data: settings } = useSettings();
+  return (module: Module) => canAccess(data?.role, module) && isModuleEnabled(module, settings);
 }

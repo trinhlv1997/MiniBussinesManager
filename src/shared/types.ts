@@ -1,3 +1,4 @@
+import type { AttendanceSource, DayStatus, Holiday, WorkSchedule } from "./attendance";
 import type { StrategyColor, StrategyIcon } from "./strategy";
 import type { LeadPotential, LeadSource, LeadStatus } from "./leads";
 import type { TaskHistoryField, TaskPriority, TaskStatus } from "./tasks";
@@ -260,6 +261,72 @@ export type CompanySettings = {
   vatDefault: boolean;
   /** Khách tiềm năng đang chăm sóc quá số ngày này kể từ ngày bắt đầu CS thì báo "Cần xử lý". */
   leadFollowUpDays: number;
+  /** Bật chức năng Chấm công. */
+  attendanceEnabled: boolean;
+  /** IP wifi văn phòng được chấm công (rỗng = không kiểm tra). Chỉ trả về cho Admin, người khác nhận []. */
+  officeIps: string[];
+  /** Giờ làm việc "HH:MM" và khung chấm công ± phút. */
+  workMorningStart: string;
+  workMorningEnd: string;
+  workAfternoonStart: string;
+  workAfternoonEnd: string;
+  attendanceWindowMinutes: number;
+  /** Ngày nghỉ (lễ, Tết…), áp cho chấm công. */
+  holidays: Holiday[];
+  /** Ngày bắt đầu kỳ công (1-28; 1 = tháng dương lịch). */
+  workMonthStartDay: number;
+};
+
+/** Một ngày chấm công của một nhân viên (giờ là UTC ISO). */
+export type AttendanceRecord = {
+  id: number;
+  employeeId: number;
+  workDate: string;
+  checkInAt: string;
+  checkOutAt: string | null;
+  source: AttendanceSource;
+  note: string | null;
+  status: DayStatus;
+};
+
+/** Thẻ "Hôm nay" của người đang đăng nhập. */
+export type AttendanceToday = {
+  /** Giờ server, để giao diện bật / tắt nút theo giờ thật thay vì đồng hồ máy. */
+  serverTime: string;
+  workDate: string;
+  employee: { id: number; code: string; fullName: string } | null;
+  /** Lý do không chấm được (chưa gắn nhân viên, không còn làm việc); null = được chấm. */
+  blockedReason: string | null;
+  record: AttendanceRecord | null;
+  /** null = chưa cấu hình IP văn phòng (không kiểm tra). */
+  onOfficeNetwork: boolean | null;
+  /** Giờ làm việc hiện tại, để giao diện tính khung giờ giống server. */
+  schedule: WorkSchedule;
+};
+
+export type TimesheetRow = {
+  employeeId: number;
+  code: string;
+  fullName: string;
+  records: AttendanceRecord[];
+  units: number;
+  missingOut: number;
+  /** Ngày làm việc đã qua (tính từ ngày vào làm) không có công. */
+  absent: number;
+};
+
+export type Timesheet = {
+  month: string;
+  /** Kỳ công: từ ngày đến ngày (xem workPeriod). */
+  from: string;
+  to: string;
+  /** Ngày nghỉ trong kỳ: ngày → tên. */
+  holidays: Record<string, string>;
+  /** Ngày cũ nhất còn lưu (giữ ATTENDANCE_RETENTION_DAYS ngày); ngày trước đó không có dữ liệu. */
+  firstDay: string;
+  /** Số ngày phải đi làm trong kỳ (thứ 2 - thứ 7, trừ ngày nghỉ). */
+  standardDays: number;
+  rows: TimesheetRow[];
 };
 
 export type StockAlertProduct = {

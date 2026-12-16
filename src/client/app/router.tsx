@@ -1,10 +1,11 @@
 import { lazy, Suspense } from "react";
 import { Navigate, createBrowserRouter, useRouteError } from "react-router";
 import { BASE_PATH } from "@shared/base-path";
-import type { Module } from "@shared/permissions";
+import { isFeatureModule, type Module } from "@shared/permissions";
 import { ErrorState, PageSkeleton } from "@/components/common/states";
 import { AppLayout } from "@/components/layout/app-layout";
-import { useCan, useSession } from "@/features/auth/use-auth";
+import { useCan } from "@/features/auth/use-auth";
+import { useSettings } from "@/features/settings/use-settings";
 import { homePathFor } from "./navigation";
 
 const LoginPage = lazy(() => import("@/pages/login-page"));
@@ -26,12 +27,15 @@ const TasksPage = lazy(() => import("@/pages/tasks-page"));
 const LeadsPage = lazy(() => import("@/pages/leads-page"));
 const StrategyPage = lazy(() => import("@/pages/strategy-page"));
 const TeamsPage = lazy(() => import("@/pages/teams-page"));
+const AttendancePage = lazy(() => import("@/pages/attendance-page"));
 
 /** Trang không thuộc quyền của vai trò thì chuyển về trang đầu tiên được phép (server vẫn tự chặn API). */
 function Guard({ module, children }: { module: Module; children: React.ReactNode }) {
   const can = useCan();
-  const { data } = useSession();
-  return can(module) ? children : <Navigate to={homePathFor(data?.role)} replace />;
+  const settings = useSettings();
+  // Chức năng bật / tắt trong Cài đặt: chờ đọc Cài đặt xong mới quyết định, tránh bị đẩy về trang chủ khi tải lại.
+  if (isFeatureModule(module) && settings.isPending) return <PageSkeleton />;
+  return can(module) ? children : <Navigate to={homePathFor(can)} replace />;
 }
 
 function RouteError() {
@@ -62,6 +66,7 @@ export const router = createBrowserRouter([
     children: [
       { path: "/", element: <Guard module="dashboard"><DashboardPage /></Guard> },
       { path: "/cong-viec", element: <Guard module="tasks"><TasksPage /></Guard> },
+      { path: "/cham-cong", element: <Guard module="attendance"><AttendancePage /></Guard> },
       { path: "/nhom", element: <Guard module="teams"><TeamsPage /></Guard> },
       { path: "/nhan-vien", element: <Guard module="employees"><EmployeesPage /></Guard> },
       { path: "/khach-hang", element: <Guard module="customers"><CustomersPage /></Guard> },

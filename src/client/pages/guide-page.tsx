@@ -1,13 +1,16 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Lightbulb, TriangleAlert } from "lucide-react";
+import { ATTENDANCE_RETENTION_DAYS, DEFAULT_SCHEDULE, formatWindow, scheduleWindows } from "@shared/attendance";
 import { AUDIT_RETENTION_DAYS } from "@shared/audit";
-import { canAccess, type Module, type Role } from "@shared/permissions";
+import { scheduleOf } from "@shared/validation/reports";
+import { canAccess, type Module } from "@shared/permissions";
 import { PASSWORD_MIN_LENGTH } from "@shared/validation/auth";
 import { PageHeader } from "@/components/common/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { useSession } from "@/features/auth/use-auth";
+import { useCan } from "@/features/auth/use-auth";
+import { useSettings } from "@/features/settings/use-settings";
 
 /**
  * Hướng dẫn sử dụng. Mỗi mục gắn với một chức năng (module) và chỉ hiện với vai trò được dùng
@@ -56,6 +59,23 @@ function SimpleTable({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Bảng khung giờ chấm công theo giờ làm đang cài đặt. */
+function AttendanceWindows() {
+  const { data } = useSettings();
+  const w = scheduleWindows(data ? scheduleOf(data) : DEFAULT_SCHEDULE);
+  return (
+    <SimpleTable
+      head={["Giờ vào", "Giờ ra", "Công"]}
+      rows={[
+        [formatWindow(w.checkInMorning), formatWindow(w.checkOutAfternoon), <B key="1">1 công</B>],
+        [formatWindow(w.checkInMorning), formatWindow(w.checkOutMorning), "0,5 công (ca sáng)"],
+        [formatWindow(w.checkInAfternoon), formatWindow(w.checkOutAfternoon), "0,5 công (ca chiều)"],
+        ["Có vào, chưa ra", "", "Chưa tính công (Thiếu giờ ra)"],
+      ]}
+    />
   );
 }
 
@@ -146,6 +166,24 @@ const SECTIONS: Section[] = [
           <li>Mỗi công việc có <B>Lịch sử thay đổi</B>: ai đổi trạng thái, hạn chót, người nhận… và lúc nào.</li>
           <li>Cột Hoàn thành / Đã hủy chỉ hiện việc kết thúc trong 30 ngày gần nhất; lọc theo ngày để xem cũ hơn.</li>
         </Bullets>
+      </>
+    ),
+  },
+  {
+    id: "cham-cong",
+    title: "Chấm công",
+    module: "attendance",
+    body: (
+      <>
+        <p>Mỗi ngày làm việc (thứ 2 đến thứ 7, trừ <B>ngày nghỉ</B> Admin khai báo trong Cài đặt) bấm <B>Chấm vào</B> một lần và <B>Chấm ra</B> một lần ở màn <B>Chấm công</B>. Nút chỉ mở trong khung giờ, theo giờ của hệ thống (đổi giờ điện thoại không có tác dụng). Giờ làm và khung giờ do Admin đặt trong Cài đặt; hiện tại:</p>
+        <AttendanceWindows />
+        <Bullets>
+          <li>Phải kết nối <B>wifi văn phòng</B> mới chấm được (nếu Admin đã khai báo). Thẻ Hôm nay báo bạn có đang ở wifi văn phòng không.</li>
+          <li>Tài khoản phải gắn với hồ sơ nhân viên đang làm việc. Chưa gắn thì nhờ Admin gắn ở màn <B>Người dùng</B>.</li>
+          <li><B>Bảng công</B> theo kỳ công (tháng làm việc); cột xám là Chủ nhật và ngày nghỉ. Nhân viên thấy của mình, Quản lý thấy cả nhóm mình (xuất được Excel), Admin thấy tất cả. Ô <B>1</B> đủ công, <B>S</B> / <B>C</B> nửa ngày sáng / chiều, <B>!</B> thiếu giờ ra; cột cuối là công thực tế / công chuẩn, số ngày thiếu giờ ra và số ngày vắng.</li>
+        </Bullets>
+        <Note tone="warn">Bảng công chỉ lưu <B>{ATTENDANCE_RETENTION_DAYS} ngày gần nhất</B>; dữ liệu cũ hơn tự xoá mỗi đêm. Quản lý / Admin cần lưu lâu hơn thì bấm <B>Xuất Excel</B> bảng công mỗi tháng.</Note>
+        <Note>Quên chấm hoặc chấm ngoài giờ: báo Admin. Admin bấm vào ô của ngày đó trong bảng công để <B>nhập tay / sửa</B> giờ vào, ra kèm lý do (ghi vào Nhật ký hoạt động), hoặc xoá ngày nhập nhầm.</Note>
       </>
     ),
   },
@@ -483,6 +521,7 @@ const SECTIONS: Section[] = [
         <p>Nhập thông tin công ty: <B>Tên ứng dụng</B> (hiện ở góc trên menu), <B>Tên công ty</B>, địa chỉ, số điện thoại, mã số thuế và <B>Logo</B>.</p>
         <p>Các thông tin này được in lên phiếu xuất kho PDF, nên hãy điền đầy đủ và chính xác trước khi in phiếu cho khách.</p>
         <p><B>Khách tiềm năng → Cảnh báo sau (ngày)</B>: khách đang chăm sóc quá số ngày này kể từ ngày bắt đầu chăm sóc mà chưa thành khách sẽ hiện màu đỏ "Cần xử lý" (mặc định 2, từ 1 đến 90 ngày).</p>
+        <p><B>Chấm công</B>: tick <B>Sử dụng chức năng Chấm công</B> để hiện menu Chấm công cho mọi người (bỏ tick thì ẩn, dữ liệu vẫn giữ). Đặt <B>tháng làm việc (kỳ công)</B> bắt đầu từ ngày nào (vd ngày 15: kỳ tháng 11 là 15/10–14/11; ngày 1 là theo tháng dương lịch), thêm <B>ngày nghỉ</B> (lễ, Tết: từ ngày – đến ngày, kèm tên; không chấm công, không tính công chuẩn, không tính vắng). Đặt <B>giờ bắt đầu / kết thúc</B> của ca sáng, ca chiều và khung <B>cho phép chấm sớm / muộn</B> (± 15, 30, 45 hoặc 60 phút); ô bên cạnh hiện ngay các khung Vào / Ra. Khai báo <B>IP wifi văn phòng</B>: mở Cài đặt bằng máy đang dùng wifi công ty rồi bấm <B>Thêm IP này</B>. Để trống thì chấm từ mạng nào cũng được.</p>
       </>
     ),
   },
@@ -502,12 +541,9 @@ const SECTIONS: Section[] = [
   },
 ];
 
-const visibleSections = (role: Role | undefined) =>
-  SECTIONS.filter((section) => !section.module || canAccess(role, section.module));
-
 export default function GuidePage() {
-  const { data: me } = useSession();
-  const sections = visibleSections(me?.role);
+  const can = useCan();
+  const sections = SECTIONS.filter((section) => !section.module || can(section.module));
 
   return (
     <>
