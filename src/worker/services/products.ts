@@ -108,7 +108,7 @@ export async function listProducts(db: Db, query: ProductListQuery) {
 export const MAX_PRICE_LIST_ROWS = 2000;
 
 /**
- * Bảng giá: sản phẩm đang kinh doanh, xếp theo danh mục rồi tên, giá đã quy đổi theo hạng
+ * Bảng giá: sản phẩm đang kinh doanh, xếp theo danh mục rồi mã tăng dần, giá đã quy đổi theo hạng
  * (để trống = bằng giá lẻ). Giá NPP trả null với tài khoản không được xem (Nhân viên).
  */
 export async function listPriceList(db: Db, query: PriceListQuery, actor: Actor): Promise<PriceListItem[]> {
@@ -137,8 +137,9 @@ export async function listPriceList(db: Db, query: PriceListQuery, actor: Actor)
     .limit(MAX_PRICE_LIST_ROWS);
   const seesDistributor = canSeeDistributorPrice(actor.role);
   // SQLite so theo mã byte ("Đ" đứng sau "Z"): xếp lại theo thứ tự chữ cái tiếng Việt.
-  const vi = (a: string, b: string) => a.localeCompare(b, "vi");
-  rows.sort((a, b) => vi(a.categoryName, b.categoryName) || vi(a.name, b.name));
+  // numeric: phần số trong mã so theo giá trị (VO-5 trước VO-10).
+  const vi = (a: string, b: string) => a.localeCompare(b, "vi", { numeric: true });
+  rows.sort((a, b) => vi(a.categoryName, b.categoryName) || vi(a.sku, b.sku));
   return rows.map(({ salePrice, dealerPrice, distributorPrice, ...row }) => {
     const prices = { salePrice, dealerPrice, distributorPrice };
     return {

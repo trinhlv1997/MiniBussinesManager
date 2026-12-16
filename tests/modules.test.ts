@@ -349,10 +349,10 @@ describe("products and categories", () => {
     categoryId = (await created("/api/product-categories", { name: "Văn phòng phẩm" })).id;
   });
 
-  it("lists active products for the PDF price list, by category, with resolved tier prices", async () => {
+  it("lists active products for the PDF price list, by category then code, with resolved tier prices", async () => {
     const lighting = (await created("/api/product-categories", { name: "Đèn LED" })).id;
-    await created("/api/products", product(categoryId, { name: "Thước kẻ", dealerPrice: 4500, distributorPrice: 4000 }));
-    await created("/api/products", product(categoryId, { name: "Bút bi" }));
+    await created("/api/products", product(categoryId, { sku: "VP-10", name: "Bút bi" }));
+    await created("/api/products", product(categoryId, { sku: "VP-2", name: "Thước kẻ", dealerPrice: 4500, distributorPrice: 4000 }));
     await created("/api/products", product(categoryId, { name: "Hàng ngừng bán", status: "discontinued" }));
     await created("/api/products", product(lighting, { name: "Bóng đèn", salePrice: 90000, distributorPrice: 70000 }));
 
@@ -360,12 +360,12 @@ describe("products and categories", () => {
     const all = await read<Item[]>("/api/products/price-list");
     expect(all.map((item) => [item.categoryName, item.name])).toEqual([
       ["Đèn LED", "Bóng đèn"],
-      ["Văn phòng phẩm", "Bút bi"],
       ["Văn phòng phẩm", "Thước kẻ"],
+      ["Văn phòng phẩm", "Bút bi"],
     ]);
     expect(all[0]).toMatchObject({ retailPrice: 90000, dealerPrice: 90000, distributorPrice: 70000 });
-    expect(all[1]).toMatchObject({ retailPrice: 5000, dealerPrice: 5000, distributorPrice: 5000 });
-    expect(all[2]).toMatchObject({ retailPrice: 5000, dealerPrice: 4500, distributorPrice: 4000 });
+    expect(all[1]).toMatchObject({ retailPrice: 5000, dealerPrice: 4500, distributorPrice: 4000 });
+    expect(all[2]).toMatchObject({ retailPrice: 5000, dealerPrice: 5000, distributorPrice: 5000 });
     expect(all[0]).not.toHaveProperty("costPrice");
 
     expect((await read<Item[]>(`/api/products/price-list?categoryId=${lighting}`)).map((item) => item.name)).toEqual(["Bóng đèn"]);
@@ -380,7 +380,7 @@ describe("products and categories", () => {
     expect(response.status).toBe(200);
     const seen = ((await response.json()) as { data: Item[] }).data;
     expect(seen.every((item) => item.distributorPrice === null)).toBe(true);
-    expect(seen[2]).toMatchObject({ retailPrice: 5000, dealerPrice: 4500 });
+    expect(seen[1]).toMatchObject({ retailPrice: 5000, dealerPrice: 4500 });
   });
 
   it("stores distributor and dealer prices, blank meaning the retail price", async () => {
