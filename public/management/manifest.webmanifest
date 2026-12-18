@@ -1,0 +1,17 @@
+{
+  "name": "LeMan Quản lý",
+  "short_name": "LeMan QL",
+  "description": "Phần mềm quản lý nội bộ LeMan",
+  "lang": "vi",
+  "id": "/management/",
+  "start_url": "/management/",
+  "scope": "/management/",
+  "display": "standalone",
+  "background_color": "#0a2463",
+  "theme_color": "#1565c0",
+  "icons": [
+    { "src": "/management/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/management/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/management/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
