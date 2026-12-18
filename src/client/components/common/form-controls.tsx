@@ -1,5 +1,5 @@
 import { ImagePlus, X } from "lucide-react";
-import { useId, type ComponentProps, type ReactNode } from "react";
+import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import {
   Controller,
   type Control,
@@ -140,6 +140,43 @@ export function NumberInput({
       className="tabular-nums"
       value={text}
       onChange={(event) => onChange(parseWhole(event.target.value, allowNegative))}
+      {...props}
+    />
+  );
+}
+
+/**
+ * Ô nhập phần trăm có tối đa 2 chữ số thập phân, nhận cả dấu phẩy kiểu Việt Nam ("2,5").
+ * Giữ chữ đang gõ trong state để gõ dở "2," không bị xoá mất dấu phẩy.
+ */
+export function PercentInput({
+  value,
+  onChange,
+  onBlur,
+  ...props
+}: Omit<ComponentProps<typeof Input>, "value" | "onChange"> & {
+  value: number | null | undefined;
+  onChange: (value: number | undefined) => void;
+}) {
+  const shown = value === null || value === undefined ? "" : value.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <Input
+      inputMode="decimal"
+      autoComplete="off"
+      className="tabular-nums"
+      value={draft ?? shown}
+      onChange={(event) => {
+        const text = event.target.value.replace(/\s/g, "");
+        if (!/^\d{0,3}([.,]\d{0,2})?$/.test(text)) return;
+        setDraft(text);
+        const number = Number(text.replace(",", "."));
+        onChange(text === "" || Number.isNaN(number) ? undefined : number);
+      }}
+      onBlur={(event) => {
+        setDraft(null);
+        onBlur?.(event);
+      }}
       {...props}
     />
   );

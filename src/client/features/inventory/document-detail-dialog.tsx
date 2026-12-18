@@ -7,6 +7,7 @@ import { Link } from "react-router";
 import { toast } from "sonner";
 import { formatDate, formatDateTime, formatNumber, formatVnd } from "@shared/format";
 import type { InventoryTransactionDetail } from "@shared/types";
+import { discountLabel } from "@shared/discount";
 import { vatLabel } from "@shared/vat";
 import { AppDialog, ConfirmDialog, DetailGrid } from "@/components/common/dialogs";
 import { ErrorState, PageSkeleton } from "@/components/common/states";
@@ -196,17 +197,29 @@ export function DocumentDetailDialog({ id, onClose }: { id: number; onClose: () 
             {data.totalAmount === null && (
               <p className="text-right text-xs text-muted-foreground">Đơn giá phiếu nhập là giá nhập, chỉ Quản lý và Quản trị viên xem được.</p>
             )}
-            {data.totalAmount !== null && data.totalAmount > 0 && data.vatRate === null && (
+            {data.totalAmount !== null && data.totalAmount > 0 && data.vatRate === null && !data.discountAmount && (
               <p className="text-right text-sm">
                 Tổng thành tiền: <span className="font-semibold tabular-nums">{formatVnd(data.totalAmount)}</span>
               </p>
             )}
-            {data.totalAmount !== null && data.vatRate !== null && (
+            {data.totalAmount !== null && (data.vatRate !== null || Boolean(data.discountAmount)) && (
               <dl className="ml-auto grid w-fit grid-cols-[auto_auto] gap-x-6 gap-y-1 text-sm tabular-nums">
                 <dt className="text-muted-foreground">Tiền hàng (chưa VAT)</dt>
                 <dd className="text-right">{formatVnd(data.totalAmount)}</dd>
-                <dt className="text-muted-foreground">{vatLabel(data.vatRate)}</dt>
-                <dd className="text-right">{formatVnd(data.vatAmount ?? 0)}</dd>
+                {Boolean(data.discountAmount) && (
+                  <>
+                    <dt className="text-muted-foreground">{discountLabel(data.discountPercent)}</dt>
+                    <dd className="text-right">−{formatVnd(data.discountAmount ?? 0)}</dd>
+                    <dt className="text-muted-foreground">Sau chiết khấu</dt>
+                    <dd className="text-right">{formatVnd(data.totalAmount - (data.discountAmount ?? 0))}</dd>
+                  </>
+                )}
+                {data.vatRate !== null && (
+                  <>
+                    <dt className="text-muted-foreground">{vatLabel(data.vatRate)}</dt>
+                    <dd className="text-right">{formatVnd(data.vatAmount ?? 0)}</dd>
+                  </>
+                )}
                 <dt className="font-medium">Tổng thanh toán</dt>
                 <dd className="text-right font-semibold">{formatVnd(data.grandTotal ?? 0)}</dd>
               </dl>

@@ -117,17 +117,17 @@ type SalesDay = { day: string; documents: number; revenue: number; cost: number 
  * Sales are confirmed exports that were not reversed. Exports to employees are internal
  * use, so they are not revenue. Exports without a recognised recipient predate the link
  * to customers and were recorded as sales.
- * Doanh thu GỒM VAT (số tiền khách trả, quyết toán thuế làm riêng): tiền hàng + VAT của từng phiếu,
+ * Doanh thu GỒM VAT (số tiền khách trả, quyết toán thuế làm riêng): tiền hàng − chiết khấu + VAT của từng phiếu,
  * VAT làm tròn theo phiếu giống phiếu in (shared/vat.ts). Giá vốn là giá nhập lúc xác nhận phiếu.
  */
 const salesQuery = (db: Db, range: DateRange) =>
   rawQuery<SalesDay>(db, sql`
     SELECT day, COUNT(*) AS documents,
-      SUM(subtotal + CASE WHEN vat_rate IS NULL THEN 0 ELSE (subtotal * vat_rate + 50) / 100 END) AS revenue,
+      SUM(net + CASE WHEN vat_rate IS NULL THEN 0 ELSE (net * vat_rate + 50) / 100 END) AS revenue,
       SUM(cost) AS cost
     FROM (
       SELECT t.transaction_date AS day, t.vat_rate,
-        SUM(-i.quantity_delta * COALESCE(i.unit_price, 0)) AS subtotal,
+        SUM(-i.quantity_delta * COALESCE(i.unit_price, 0)) - t.discount_amount AS net,
         SUM(-i.quantity_delta * COALESCE(i.unit_cost, p.cost_price)) AS cost
       FROM ${LEDGER_FROM}
       WHERE t.status = 'confirmed' AND t.type = 'export' AND t.employee_id IS NULL
@@ -141,16 +141,17 @@ const salesQuery = (db: Db, range: DateRange) =>
     GROUP BY day`);
 
 /**
- * VAT trong khoảng ngày, tính theo từng phiếu (giống phiếu in ra): đầu ra trên phiếu bán (cùng điều kiện
+ * VAT trong khoảng ngày, tính theo từng phiếu sau chiết khấu (giống phiếu in ra): đầu ra trên phiếu bán (cùng điều kiện
  * với salesQuery), đầu vào trên phiếu nhập. Phiếu đã bị đảo ngược không tính.
  */
 const vatQuery = (db: Db, range: DateRange) =>
   rawQuery<{ outputVat: number; inputVat: number }>(db, sql`
     SELECT
-      COALESCE(SUM(CASE WHEN type = 'export' THEN (subtotal * vat_rate + 50) / 100 END), 0) AS outputVat,
-      COALESCE(SUM(CASE WHEN type = 'import' THEN (subtotal * vat_rate + 50) / 100 END), 0) AS inputVat
+      COALESCE(SUM(CASE WHEN type = 'export' THEN (net * vat_rate + 50) / 100 END), 0) AS outputVat,
+      COALESCE(SUM(CASE WHEN type = 'import' THEN (net * vat_rate + 50) / 100 END), 0) AS inputVat
     FROM (
-      SELECT t.type, t.vat_rate, SUM(ABS(i.quantity_delta) * COALESCE(i.unit_price, 0)) AS subtotal
+      SELECT t.type, t.vat_rate,
+        SUM(ABS(i.quantity_delta) * COALESCE(i.unit_price, 0)) - t.discount_amount AS net
       FROM inventory_transactions t
       JOIN inventory_transaction_items i ON i.transaction_id = t.id
       WHERE t.status = 'confirmed' AND t.vat_rate IS NOT NULL

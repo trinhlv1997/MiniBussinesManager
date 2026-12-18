@@ -9,9 +9,10 @@ import type { CustomerTier } from "@shared/labels";
 import { priceForTier, priceLabelForTier, type TierPrices } from "@shared/pricing";
 import type { Customer, InventoryTransactionDetail, Product } from "@shared/types";
 import { MAX_DOCUMENT_LINES, adjustSchema, exportSchema, importSchema } from "@shared/validation/inventory";
+import { discountLabel, resolveDiscount, type DiscountType } from "@shared/discount";
 import { vatAmountOf, vatLabel } from "@shared/vat";
 import { FormDialog } from "@/components/common/dialogs";
-import { DateField, Field, NumberInput, TextareaField } from "@/components/common/form-controls";
+import { DateField, Field, NumberInput, PercentInput, TextareaField } from "@/components/common/form-controls";
 import { FormField } from "@/components/common/form-field";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -47,6 +48,9 @@ type DocumentValues = {
   recipientLabel: string;
   confirm: boolean;
   vat: boolean;
+  /** Chiết khấu theo cả phiếu, chỉ phiếu xuất cho khách (shared/discount.ts). */
+  discountType: DiscountType;
+  discountValue: number | null;
   reason: string;
   note: string;
   lines: LineValues[];
@@ -71,6 +75,9 @@ const initialValues = (document: InventoryTransactionDetail | undefined, vatDefa
   confirm: false,
   // Phiếu nháp giữ lựa chọn VAT đã lưu; phiếu mới theo mặc định trong Cài đặt.
   vat: document ? document.vatRate !== null : vatDefault,
+  // Phiếu nháp nhập theo % thì hiện lại %, nhập theo số tiền thì hiện số tiền; phiếu mới mặc định theo %.
+  discountType: document?.discountPercent == null && (document?.discountAmount ?? 0) > 0 ? "amount" : "percent",
+  discountValue: document?.discountPercent ?? (document?.discountAmount || null),
   reason: document?.reason ?? "",
   note: document?.note ?? "",
   lines: document?.lines.map((line) => ({
@@ -108,6 +115,9 @@ export function DocumentFormDialog({
   const lines = useFieldArray({ control: form.control, name: "lines" });
   const watched = useWatch({ control: form.control, name: "lines" });
   const recipientLabel = useWatch({ control: form.control, name: "recipientLabel" });
+  const employeeId = useWatch({ control: form.control, name: "employeeId" });
+  const discountType = useWatch({ control: form.control, name: "discountType" });
+  const discountValue = useWatch({ control: form.control, name: "discountValue" });
   const { errors } = form.formState;
   const isExport = kind === "export";
 
@@ -146,6 +156,8 @@ export function DocumentFormDialog({
     form.setValue("employeeId", employeeId);
     form.setValue("recipientLabel", label);
     form.clearErrors(["customerId", "employeeId"]);
+    // Xuất cho nhân viên là dùng nội bộ, không có chiết khấu.
+    if (employeeId) form.setValue("discountValue", null);
     setPickedTier(nextTier);
     // Đổi khách thì điền lại giá theo hạng mới, trừ những dòng đã nhập giá tay.
     form.getValues("lines").forEach((line, index) => {
@@ -186,7 +198,11 @@ export function DocumentFormDialog({
     const price = line.unitPrice ?? line.defaultPrice ?? 0;
     return sum + (line.quantity ?? 0) * price;
   }, 0);
-  const vatAmount = withVat ? vatAmountOf(total, vatRate) : 0;
+  const canDiscount = isExport && !employeeId;
+  const discount = canDiscount ? resolveDiscount(total, discountType, discountValue) : { percent: null, amount: 0 };
+  const net = total - discount.amount;
+  const vatAmount = withVat ? vatAmountOf(net, vatRate) : 0;
+  const showSummary = withVat || discount.amount > 0;
   const linesMessage = errors.lines?.message ?? errors.lines?.root?.message;
 
   return (
@@ -335,7 +351,7 @@ export function DocumentFormDialog({
             <Plus aria-hidden />
             Thêm dòng
           </Button>
-          {!isAdjust && !withVat && (
+          {!isAdjust && !showSummary && (
             <p className="text-sm">
               Thành tiền: <span className="font-semibold tabular-nums">{formatVnd(total)}</span>
             </p>
@@ -343,33 +359,104 @@ export function DocumentFormDialog({
         </div>
         {!isAdjust && (
           <div className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-start sm:justify-between">
-            <Controller
-              control={form.control}
-              name="vat"
-              render={({ field }) => (
-                <div className="flex items-start gap-2.5">
-                  <input
-                    id="document-vat"
-                    type="checkbox"
-                    className="mt-0.5 size-4 accent-primary"
-                    checked={Boolean(field.value)}
-                    onChange={(event) => field.onChange(event.target.checked)}
-                  />
-                  <Label htmlFor="document-vat" className="block font-normal leading-snug">
-                    <span className="font-medium">Tính thuế {vatLabel(vatRate)}</span>
-                    <span className="block text-muted-foreground">Đơn giá là giá chưa thuế, VAT cộng thêm vào tổng.</span>
+            <div className="space-y-3">
+              {canDiscount && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="document-discount" className="font-medium">
+                    Chiết khấu <span className="font-normal text-muted-foreground">(không bắt buộc)</span>
                   </Label>
+                  <div className="flex items-center gap-2">
+                    <div role="group" aria-label="Kiểu chiết khấu" className="inline-flex shrink-0 rounded-md border p-0.5">
+                      {(["percent", "amount"] as const).map((type) => (
+                        <Button
+                          key={type}
+                          type="button"
+                          size="sm"
+                          variant={discountType === type ? "default" : "ghost"}
+                          className="h-7 px-2.5"
+                          aria-pressed={discountType === type}
+                          onClick={() => {
+                            if (discountType === type) return;
+                            form.setValue("discountType", type);
+                            form.setValue("discountValue", null);
+                            form.clearErrors("discountValue");
+                          }}
+                        >
+                          {type === "percent" ? "%" : "đ"}
+                        </Button>
+                      ))}
+                    </div>
+                    <Controller
+                      control={form.control}
+                      name="discountValue"
+                      render={({ field }) =>
+                        discountType === "percent" ? (
+                          <PercentInput
+                            id="document-discount"
+                            className="w-28 tabular-nums"
+                            placeholder="VD: 5"
+                            aria-invalid={Boolean(errors.discountValue)}
+                            value={field.value}
+                            onChange={(value) => field.onChange(value ?? null)}
+                          />
+                        ) : (
+                          <NumberInput
+                            id="document-discount"
+                            className="w-40 tabular-nums"
+                            placeholder="Số tiền"
+                            aria-invalid={Boolean(errors.discountValue)}
+                            value={field.value}
+                            onChange={(value) => field.onChange(value ?? null)}
+                          />
+                        )
+                      }
+                    />
+                  </div>
+                  <p className={`text-xs ${errors.discountValue ? "text-destructive" : "text-muted-foreground"}`}>
+                    {errors.discountValue?.message ?? "Trừ vào tiền hàng trước khi tính VAT. Để trống nếu không chiết khấu."}
+                  </p>
                 </div>
               )}
-            />
-            {withVat && (
+              <Controller
+                control={form.control}
+                name="vat"
+                render={({ field }) => (
+                  <div className="flex items-start gap-2.5">
+                    <input
+                      id="document-vat"
+                      type="checkbox"
+                      className="mt-0.5 size-4 accent-primary"
+                      checked={Boolean(field.value)}
+                      onChange={(event) => field.onChange(event.target.checked)}
+                    />
+                    <Label htmlFor="document-vat" className="block font-normal leading-snug">
+                      <span className="font-medium">Tính thuế {vatLabel(vatRate)}</span>
+                      <span className="block text-muted-foreground">Đơn giá là giá chưa thuế, VAT cộng thêm vào tổng.</span>
+                    </Label>
+                  </div>
+                )}
+              />
+            </div>
+            {showSummary && (
               <dl className="grid shrink-0 grid-cols-[auto_auto] gap-x-4 gap-y-1 text-sm tabular-nums">
                 <dt className="text-muted-foreground">Tiền hàng</dt>
                 <dd className="text-right">{formatVnd(total)}</dd>
-                <dt className="text-muted-foreground">{vatLabel(vatRate)}</dt>
-                <dd className="text-right">{formatVnd(vatAmount)}</dd>
+                {discount.amount > 0 && (
+                  <>
+                    <dt className="text-muted-foreground">{discountLabel(discount.percent)}</dt>
+                    <dd className="text-right">−{formatVnd(discount.amount)}</dd>
+                    <dt className="text-muted-foreground">Sau chiết khấu</dt>
+                    <dd className="text-right">{formatVnd(net)}</dd>
+                  </>
+                )}
+                {withVat && (
+                  <>
+                    <dt className="text-muted-foreground">{vatLabel(vatRate)}</dt>
+                    <dd className="text-right">{formatVnd(vatAmount)}</dd>
+                  </>
+                )}
                 <dt className="font-medium">Tổng thanh toán</dt>
-                <dd className="text-right font-semibold">{formatVnd(total + vatAmount)}</dd>
+                <dd className="text-right font-semibold">{formatVnd(net + vatAmount)}</dd>
               </dl>
             )}
           </div>

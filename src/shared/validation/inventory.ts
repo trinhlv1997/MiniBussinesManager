@@ -1,6 +1,8 @@
 import { z } from "zod";
+import { DISCOUNT_TYPES, MAX_DISCOUNT_PERCENT } from "../discount";
 import { TRANSACTION_STATUSES, TRANSACTION_TYPES } from "../labels";
 import {
+  MAX_MONEY,
   MAX_QUANTITY,
   idParam,
   money,
@@ -69,8 +71,35 @@ export const importSchema = z.object({
 const recipientId = idParam.nullish().transform((value) => value ?? null);
 
 export const exportSchema = importSchema
-  .extend({ customerId: recipientId, employeeId: recipientId })
+  .extend({
+    customerId: recipientId,
+    employeeId: recipientId,
+    /** Chiết khấu theo cả hoá đơn (shared/discount.ts); để trống là không chiết khấu. */
+    discountType: z.enum(DISCOUNT_TYPES).default("percent"),
+    discountValue: z
+      .number("Vui lòng nhập chiết khấu")
+      .min(0, "Chiết khấu không được âm")
+      .max(MAX_MONEY, "Chiết khấu quá lớn")
+      .nullish()
+      .transform((value) => value || null),
+  })
   .superRefine((value, context) => {
+    const discount = value.discountValue;
+    if (discount !== null) {
+      const message =
+        value.employeeId
+          ? "Chiết khấu chỉ áp dụng khi xuất cho khách hàng"
+          : value.discountType === "percent"
+            ? discount > MAX_DISCOUNT_PERCENT
+              ? "Chiết khấu tối đa 100%"
+              : Math.abs(Math.round(discount * 100) - discount * 100) > 1e-6
+                ? "Chiết khấu % tối đa 2 chữ số thập phân"
+                : null
+            : Number.isInteger(discount)
+              ? null
+              : "Số tiền phải là số nguyên";
+      if (message) context.addIssue({ code: "custom", path: ["discountValue"], message });
+    }
     if (value.customerId && value.employeeId) {
       context.addIssue({
         code: "custom",

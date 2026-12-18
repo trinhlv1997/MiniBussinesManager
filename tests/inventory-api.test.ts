@@ -275,6 +275,91 @@ describe("VAT", () => {
   });
 });
 
+describe("discount", () => {
+  const range = `from=${addDays(today, -6)}&to=${today}`;
+  const summary = () => read<DashboardSummary>(`/api/dashboard/summary?${range}`);
+  const fieldsOf = async (response: Response) =>
+    ((await response.json()) as { error: { fields: Record<string, string> } }).error.fields;
+  const sell = (quantity: number, extra: Record<string, unknown>, confirm = true) =>
+    post("/api/inventory/export", { ...document(PEN, quantity, confirm, 5000), ...extra });
+  const sold = async (quantity: number, extra: Record<string, unknown>, confirm = true) => {
+    const response = await sell(quantity, extra, confirm);
+    expect(response.status).toBe(201);
+    return dataOf<InventoryTransactionDetail>(response);
+  };
+
+  beforeEach(async () => {
+    await create("import", PEN, 20);
+    const settings = { companyName: "Cty", appName: "App", vatRate: 10, vatDefault: false };
+    expect((await api("/api/settings", { method: "PUT", body: settings, cookie })).status).toBe(200);
+  });
+
+  it("takes a percent discount off the goods before VAT and counts revenue after it", async () => {
+    // 4 × 5.000 = 20.000; chiết khấu 5% = 1.000; VAT 10% của 19.000 = 1.900.
+    const document = await sold(4, { vat: true, discountValue: 5 });
+    expect(document).toMatchObject({
+      totalAmount: 20000,
+      discountPercent: 5,
+      discountAmount: 1000,
+      vatAmount: 1900,
+      grandTotal: 20900,
+    });
+    const listed = await read<{ items: { id: number; grandTotal: number }[] }>("/api/inventory/transactions");
+    expect(listed.items.find((row) => row.id === document.id)?.grandTotal).toBe(20900);
+    // Giá vốn 4 × 3.000 = 12.000.
+    expect(await summary()).toMatchObject({ revenue: 20900, grossProfit: 8900, outputVat: 1900 });
+  });
+
+  it("accepts a fixed amount and decimal percents rounded to the dong", async () => {
+    expect(await sold(1, { discountType: "amount", discountValue: 1200 })).toMatchObject({
+      discountPercent: null,
+      discountAmount: 1200,
+      grandTotal: 3800,
+    });
+    // 3 × 5.000 = 15.000 × 2,55% = 382,5 → 383.
+    expect(await sold(3, { discountValue: 2.55 })).toMatchObject({ discountPercent: 2.55, discountAmount: 383 });
+    expect(await sold(1, {})).toMatchObject({ discountPercent: null, discountAmount: 0, grandTotal: 5000 });
+  });
+
+  it("recalculates a percent discount when a draft changes", async () => {
+    const draft = await sold(2, { discountValue: 10 }, false);
+    expect(draft.discountAmount).toBe(1000);
+    const response = await api(`/api/inventory/export/${draft.id}`, {
+      method: "PUT",
+      body: { ...document(PEN, 4, true, 5000), discountValue: 10 },
+      cookie,
+    });
+    expect(await dataOf<InventoryTransactionDetail>(response)).toMatchObject({ discountAmount: 2000, grandTotal: 18000 });
+  });
+
+  it("refuses discounts that are too large, too precise or for employees", async () => {
+    const refused = [
+      await sell(1, { discountType: "amount", discountValue: 5001 }),
+      await sell(1, { discountValue: 101 }),
+      await sell(1, { discountValue: 2.555 }),
+      await sell(1, { discountType: "amount", discountValue: 10.5 }),
+      await sell(1, { customerId: null, employeeId: EMPLOYEE, discountValue: 5 }),
+    ];
+    for (const response of refused) {
+      expect(response.status).toBe(422);
+      expect(await fieldsOf(response)).toHaveProperty("discountValue");
+    }
+  });
+
+  it("ignores discounts on imports and reverses the discounted amount", async () => {
+    const imported = await post("/api/inventory/import", { ...document(PEN, 1, true), discountValue: 50 });
+    expect(await dataOf<InventoryTransactionDetail>(imported)).toMatchObject({ discountAmount: 0 });
+
+    const sale = await sold(2, { vat: true, discountType: "amount", discountValue: 1000 });
+    expect(sale.grandTotal).toBe(9900);
+    await post(`/api/inventory/transactions/${sale.id}/reverse`, { reason: "Trả hàng" });
+    const { reversedBy } = await read<InventoryTransactionDetail>(`/api/inventory/transactions/${sale.id}`);
+    const reversal = await read<InventoryTransactionDetail>(`/api/inventory/transactions/${reversedBy!.id}`);
+    expect(reversal).toMatchObject({ discountAmount: 1000, grandTotal: 9900 });
+    expect(await summary()).toMatchObject({ revenue: 0, outputVat: 0 });
+  });
+});
+
 describe("revenue and gross profit", () => {
   const range = `from=${addDays(today, -6)}&to=${today}`;
   const summary = () => read<DashboardSummary>(`/api/dashboard/summary?${range}`);

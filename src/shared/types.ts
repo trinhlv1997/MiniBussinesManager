@@ -219,11 +219,15 @@ export type InventoryTransaction = {
   totalQuantity: number;
   /** Tiền hàng (chưa thuế). null khi phiếu có giá nhập mà tài khoản không được xem (Nhân viên). */
   totalAmount: number | null;
+  /** Chiết khấu nhập theo % (null khi nhập theo số tiền hoặc không có). */
+  discountPercent: number | null;
+  /** Tiền chiết khấu trừ trước VAT (0 khi không có); null khi bị ẩn như totalAmount. */
+  discountAmount: number | null;
   /** Thuế suất VAT (%) chốt trên phiếu; null = không tính VAT. */
   vatRate: number | null;
   /** Tiền VAT (0 khi không tính VAT); null khi bị ẩn như totalAmount. */
   vatAmount: number | null;
-  /** Tổng thanh toán = tiền hàng + VAT; null khi bị ẩn như totalAmount. */
+  /** Tổng thanh toán = tiền hàng − chiết khấu + VAT; null khi bị ẩn như totalAmount. */
   grandTotal: number | null;
 };
 

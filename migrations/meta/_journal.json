@@ -211,6 +211,13 @@
       "when": 1797415367924,
       "tag": "0029_holidays_2027",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1797604595565,
+      "tag": "0030_inventory_discount",
+      "breakpoints": true
     }
   ]
 }

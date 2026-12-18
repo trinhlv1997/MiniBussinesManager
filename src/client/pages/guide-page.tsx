@@ -389,6 +389,7 @@ const SECTIONS: Section[] = [
           <li>Bấm <B>Xuất kho</B>, chọn <B>Người nhận</B>: một khách hàng hoặc một nhân viên (ví dụ xuất hàng mẫu, hàng dùng nội bộ).</li>
           <li>Thêm sản phẩm và số lượng. <B>Đơn giá tự điền theo hạng của khách</B> (VIP → giá phân phối, Bình thường → giá đại lý, Cơ bản → giá lẻ; xuất cho nhân viên dùng giá lẻ).</li>
           <li>Có thể gõ giá khác cho một dòng. Muốn quay về giá theo hạng, xoá trống ô đơn giá.</li>
+          <li><B>Chiết khấu (không bắt buộc):</B> chỉ dùng cho khách đặc biệt, áp cho <B>cả hoá đơn</B>. Ở cuối phiếu chọn <B>%</B> (ví dụ 5 hoặc 2,5) hoặc <B>đ</B> (số tiền), để trống nếu không chiết khấu. Chiết khấu trừ vào tiền hàng <B>trước khi tính VAT</B>; chiết khấu theo % tự tính lại khi sửa số lượng hay đơn giá. Phiếu, file PDF và báo cáo doanh thu đều tính theo số tiền sau chiết khấu. Xuất cho nhân viên không có chiết khấu.</li>
           <li><B>Thuế VAT:</B> tick <B>Tính thuế VAT</B> ở cuối phiếu (nhập kho và xuất kho). Đơn giá là giá chưa thuế, VAT cộng thêm: phiếu hiện Tiền hàng, Tiền VAT và Tổng thanh toán. Thuế suất và việc tick sẵn cho phiếu mới chỉnh ở <B>Cài đặt → Thuế VAT</B>; phiếu đã lập giữ nguyên thuế suất lúc lập. Doanh thu và lợi nhuận gộp tính <B>gồm VAT</B> (tổng thanh toán), quyết toán thuế làm riêng; Tổng quan hiện kèm phần VAT đầu ra và đầu vào để đối chiếu.</li>
           <li><B>Lưu và xác nhận</B> để trừ tồn kho. Không đủ hàng thì hệ thống báo lỗi và không trừ gì cả.</li>
         </Steps>

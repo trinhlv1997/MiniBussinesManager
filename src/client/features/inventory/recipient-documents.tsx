@@ -32,6 +32,7 @@ export function RecipientDocuments({ filter }: { filter: { customerId: number } 
               <p className="text-xs text-muted-foreground">
                 {formatDate(document.transactionDate)}
                 {document.grandTotal !== null && ` · ${formatVnd(document.grandTotal)}`}
+                {Boolean(document.discountAmount) && ` (đã trừ chiết khấu ${formatVnd(document.discountAmount ?? 0)})`}
                 {document.vatRate !== null && ` (gồm VAT ${document.vatRate}%)`}
               </p>
             </div>

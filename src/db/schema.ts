@@ -257,6 +257,10 @@ export const inventoryTransactions = sqliteTable(
      * tiền VAT = tổng tiền hàng × thuế suất, làm tròn đến đồng (shared/vat.ts).
      */
     vatRate: integer("vat_rate"),
+    /** Chiết khấu nhập theo % (chỉ để hiển thị); NULL khi nhập theo số tiền hoặc không chiết khấu. */
+    discountPercent: real("discount_percent"),
+    /** Tiền chiết khấu (đồng) trừ trước VAT, server tính khi lưu phiếu (shared/discount.ts); 0 = không có. */
+    discountAmount: integer("discount_amount").notNull().default(0),
     reversalOfId: integer("reversal_of_id")
       .unique()
       .references((): AnySQLiteColumn => inventoryTransactions.id, { onDelete: "restrict" }),
@@ -277,6 +281,11 @@ export const inventoryTransactions = sqliteTable(
       sql`(${t.type} = 'reversal') = (${t.reversalOfId} IS NOT NULL)`,
     ),
     check("inventory_tx_reason_check", sql`${t.type} <> 'adjust' OR ${t.reason} IS NOT NULL`),
+    check("inventory_tx_discount_amount_check", sql`${t.discountAmount} >= 0`),
+    check(
+      "inventory_tx_discount_percent_check",
+      sql`${t.discountPercent} IS NULL OR (${t.discountPercent} > 0 AND ${t.discountPercent} <= 100)`,
+    ),
   ],
 );
 

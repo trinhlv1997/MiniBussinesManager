@@ -2,6 +2,7 @@ import { ArrowDownToLine, ArrowUpFromLine, Boxes, ClipboardList, SlidersHorizont
 import { canImportStock, canSeeCostPrice } from "@shared/permissions";
 import { useSession } from "@/features/auth/use-auth";
 import { useState } from "react";
+import { discountLabel } from "@shared/discount";
 import { vatLabel } from "@shared/vat";
 import { formatDate, formatNumber, formatVnd } from "@shared/format";
 import {
@@ -333,8 +334,13 @@ function ExportTab() {
       cell: (row) => (
         <span className="tabular-nums">
           <span className="font-semibold">{row.grandTotal === null ? "—" : formatVnd(row.grandTotal)}</span>
-          {row.vatRate !== null && row.totalAmount !== null && (
+          {(row.vatRate !== null || Boolean(row.discountAmount)) && row.totalAmount !== null && (
             <span className="block text-xs text-muted-foreground">Tiền hàng {formatVnd(row.totalAmount)}</span>
+          )}
+          {Boolean(row.discountAmount) && (
+            <span className="block text-xs text-muted-foreground">
+              {discountLabel(row.discountPercent)}: −{formatVnd(row.discountAmount ?? 0)}
+            </span>
           )}
         </span>
       ),

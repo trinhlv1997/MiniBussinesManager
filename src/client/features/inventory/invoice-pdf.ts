@@ -1,4 +1,5 @@
 import type { Content, TableCell, TDocumentDefinitions } from "pdfmake/interfaces";
+import { discountLabel } from "@shared/discount";
 import { formatNumber } from "@shared/format";
 import { vndInWords } from "@shared/number-words";
 import type { CompanySettings, CustomerDetail, InventoryTransactionDetail } from "@shared/types";
@@ -80,7 +81,9 @@ export function buildInvoiceDefinition({ document, company, customer, logo }: In
   // VAT theo đúng phiếu (thuế suất chốt lúc lập phiếu, server đã tính); phiếu không tick VAT thì không có thuế.
   const vatRate = document.vatRate;
   const vat = document.vatAmount ?? 0;
-  const grandTotal = document.grandTotal ?? total + vat;
+  // Chiết khấu theo cả phiếu, trừ trước VAT (shared/discount.ts); server đã tính và lưu số tiền.
+  const discount = document.discountAmount ?? 0;
+  const grandTotal = document.grandTotal ?? total - discount + vat;
   const vatRateText = vatRate === null ? "Không áp dụng" : `${vatRate.toLocaleString("vi-VN")}%`;
   const missingPrice = lines.some((line) => line.unitPrice === null);
   const customerName = customer?.name ?? document.recipientName ?? "";
@@ -103,6 +106,14 @@ export function buildInvoiceDefinition({ document, company, customer, logo }: In
 
   const span6 = (cell: TableCell): TableCell[] => [{ ...(cell as object), colSpan: 6 } as TableCell, {}, {}, {}, {}, {}];
 
+  const discountRows: TableCell[][] =
+    discount > 0
+      ? [
+          [...span6({ text: `${discountLabel(document.discountPercent)}:`, alignment: "right" }), { text: `-${formatNumber(discount)}`, alignment: "right" }],
+          [...span6({ text: "Tiền hàng sau chiết khấu:", alignment: "right" }), { text: formatNumber(total - discount), alignment: "right" }],
+        ]
+      : [];
+
   const vatRows: TableCell[][] =
     vatRate === null
       ? []
@@ -118,6 +129,7 @@ export function buildInvoiceDefinition({ document, company, customer, logo }: In
         ...itemRows,
         ...padding,
         [...span6({ text: "Cộng tiền hàng:", alignment: "right" }), { text: formatNumber(total), alignment: "right" }],
+        ...discountRows,
         ...vatRows,
         [
           ...span6({ text: "Tổng cộng tiền thanh toán:", alignment: "right", bold: true, color: ORANGE }),
