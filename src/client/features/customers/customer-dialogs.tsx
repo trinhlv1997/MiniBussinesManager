@@ -21,7 +21,7 @@ import { CustomerTierBadge, CustomerTypeBadge } from "@/components/common/status
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { canAssignTier } from "@shared/permissions";
+import { canAssignTier, seesTeamScope } from "@shared/permissions";
 import { useCan, useSession } from "@/features/auth/use-auth";
 import { useEmployeeOptions } from "@/features/employees/use-employee-options";
 import { RecipientDocuments } from "@/features/inventory/recipient-documents";
@@ -75,7 +75,8 @@ function CareEmployeeField({ control, current }: { control: Control<CustomerForm
 
 export function CustomerFormDialog({ customer, onClose }: { customer?: Customer; onClose: () => void }) {
   const can = useCan();
-  const role = useSession().data?.role ?? "employee";
+  const session = useSession().data;
+  const role = session?.role ?? "employee";
   // Nhân viên không chọn được VIP (Quản lý, Quản trị thì được); khách đang là VIP thì hạng bị khoá (server cũng chặn).
   const lockedTier = Boolean(customer && !canAssignTier(role, customer.tier));
   const tierOptions = optionsFrom(CUSTOMER_TIER_LABELS).filter((option) => canAssignTier(role, option.value));
@@ -86,7 +87,8 @@ export function CustomerFormDialog({ customer, onClose }: { customer?: Customer;
       name: customer?.name ?? "",
       type: customer?.type ?? "individual",
       tier: customer?.tier ?? "normal",
-      careEmployeeId: customer?.careEmployeeId ?? null,
+      // Quản lý thêm khách mới: mặc định tự chăm sóc (server cũng tự giao nếu để trống).
+      careEmployeeId: customer ? customer.careEmployeeId : seesTeamScope(role) ? (session?.employeeId ?? null) : null,
       contactName: customer?.contactName ?? "",
       phone: customer?.phone ?? "",
       email: customer?.email ?? "",

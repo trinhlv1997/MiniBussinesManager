@@ -26,7 +26,7 @@ import {
   updateCustomer,
 } from "../services/customers";
 import {
-  EMPLOYEE_EXPORT,
+  employeeExport,
   createEmployee,
   deleteEmployee,
   getEmployee,
@@ -60,7 +60,7 @@ export const employeeRoutes = resourceRoutes({
   bodySchema: employeeSchema,
   exportName: "nhan-vien",
   sheetName: "Nhân viên",
-  columns: EMPLOYEE_EXPORT,
+  columns: employeeExport,
   list: listEmployees,
   get: getEmployee,
   create: createEmployee,

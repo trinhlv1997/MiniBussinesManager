@@ -2,6 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { formatDate, formatVnd } from "@shared/format";
 import { EMPLOYEE_STATUS_LABELS } from "@shared/labels";
+import { canEditEmployees } from "@shared/permissions";
 import type { EmployeeDetail } from "@shared/types";
 import {
   employeeSchema,
@@ -19,6 +20,7 @@ import { CaredCustomers } from "./cared-customers";
 import { useSaveForm } from "@/hooks/use-save-form";
 import { useResourceDetail, useSaveResource } from "@/lib/resource";
 import { RecordHistory } from "@/features/audit/record-history";
+import { useSession } from "@/features/auth/use-auth";
 import { useAuthorshipItems } from "@/features/users/use-user-names";
 
 export const EMPLOYEES = { key: "employees", path: "/employees" };
@@ -108,6 +110,12 @@ export function EmployeeFormDialog({ id, onClose }: { id?: number; onClose: () =
 export function EmployeeDetailDialog({ id, onClose }: { id: number; onClose: () => void }) {
   const { data, error } = useDetail(id);
   const authorship = useAuthorshipItems();
+  const role = useSession().data?.role;
+  // Server bỏ lương với người không phải Quản trị: ẩn luôn dòng này thay vì hiện trống.
+  const salaryRow = (employee: EmployeeDetail): [string, string | null][] =>
+    role && canEditEmployees(role)
+      ? [["Lương cơ bản", employee.baseSalary === null ? null : `${formatVnd(employee.baseSalary)}/tháng`]]
+      : [];
   return (
     <AppDialog open onClose={onClose} title={data?.fullName ?? "Chi tiết nhân viên"}>
       {error && <ErrorState description={error.message} />}
@@ -123,7 +131,7 @@ export function EmployeeDetailDialog({ id, onClose }: { id: number; onClose: () 
               ["Email", data.email],
               ["Chức vụ", data.position],
               ["Ngày vào làm", formatDate(data.hireDate)],
-              ["Lương cơ bản", data.baseSalary === null ? null : `${formatVnd(data.baseSalary)}/tháng`],
+              ...salaryRow(data),
               ["Địa chỉ", data.address],
               ...authorship(data),
               ["Ghi chú", data.note],

@@ -26,7 +26,7 @@ import {
   inventoryHistoryQuery,
 } from "../services/analytics";
 import { CUSTOMER_EXPORT, listCustomers } from "../services/customers";
-import { EMPLOYEE_EXPORT, listEmployees } from "../services/employees";
+import { employeeExport, listEmployees } from "../services/employees";
 import { PRODUCT_EXPORT, listProducts } from "../services/products";
 
 const EXPORT_PAGE = { page: 1, pageSize: MAX_EXPORT_ROWS };
@@ -67,8 +67,10 @@ export const reportRoutes = new Hono<AppEnv>()
   )
   .get("/employees/export", async (c) => {
     const query = { ...employeeListQuery.parse({}), ...EXPORT_PAGE };
-    const { items, pagination } = await listEmployees(createDb(c.env.DB), query);
-    return excelResponse(c, { fileName: "bao-cao-nhan-vien", sheetName: "Báo cáo nhân viên", columns: EMPLOYEE_EXPORT, rows: items, total: pagination.total });
+    // Cùng phạm vi với mục Nhân viên: Quản lý chỉ xuất hồ sơ trong nhóm mình, không kèm lương.
+    const { items, pagination } = await listEmployees(createDb(c.env.DB), query, c.get("admin"));
+    const columns = employeeExport(c.get("admin"));
+    return excelResponse(c, { fileName: "bao-cao-nhan-vien", sheetName: "Báo cáo nhân viên", columns, rows: items, total: pagination.total });
   })
   .get("/customers/export", async (c) => {
     const { from, to } = parseQuery(c, dateRangeQuery);

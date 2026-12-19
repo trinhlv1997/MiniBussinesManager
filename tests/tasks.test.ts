@@ -59,7 +59,7 @@ beforeEach(async () => {
 describe("roles and modules", () => {
   it("gives managers reports and their team, but not admin screens", async () => {
     expect((await as(manager.cookie).get("/api/reports/customers")).status).toBe(200);
-    for (const path of ["/api/users", "/api/audit-logs", "/api/employees", "/api/dashboard/summary"]) {
+    for (const path of ["/api/users", "/api/audit-logs", "/api/dashboard/summary"]) {
       expect((await as(manager.cookie).get(path)).status, path).toBe(403);
     }
     expect((await as(member.cookie).get("/api/tasks")).status).toBe(200);

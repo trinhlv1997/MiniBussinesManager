@@ -1,7 +1,7 @@
 import { type SQL, aliasedTable, and, count, eq, exists, gte, inArray, lte, sql } from "drizzle-orm";
 import { formatDate, vnToday } from "@shared/format";
 import { TRANSACTION_STATUS_LABELS, TRANSACTION_TYPE_LABELS, type CustomerTier, type TransactionType } from "@shared/labels";
-import { canSeeDistributorPrice, seesAllCustomers } from "@shared/permissions";
+import { canSeeDistributorPrice, seesAllCustomers, seesTeamScope } from "@shared/permissions";
 import { type DiscountType, resolveDiscount } from "@shared/discount";
 import { priceForTier } from "@shared/pricing";
 import type { InventoryLine, InventoryTransaction, InventoryTransactionDetail } from "@shared/types";
@@ -24,6 +24,7 @@ import {
 import type { ExportColumn } from "../lib/export";
 import { isCustomerVisible } from "./customers";
 import { getSettings } from "./settings";
+import { teamEmployeeIds } from "./team-scope";
 import { auditQuery, dbErrorText, matchSearch, notFound, pageOffset, runBatch, toPage } from "../lib/db";
 import { ApiError } from "../lib/errors";
 
@@ -125,8 +126,12 @@ const recipientError = (field: "customerId" | "employeeId" | "discountValue", me
 
 async function assertRecipientExists(db: Db, { customerId, employeeId }: Recipient, actor: Actor) {
   // Employee chỉ xuất cho khách trong phạm vi của mình, và không cấp phát nội bộ cho nhân viên khác.
+  // Quản lý (trưởng nhóm) xuất cho khách của cả nhóm và cấp phát cho chính mình / thành viên nhóm.
   if (!seesAllCustomers(actor.role)) {
-    if (employeeId) throw recipientError("employeeId", "Bạn không có quyền xuất kho cho nhân viên");
+    if (employeeId && !seesTeamScope(actor.role)) throw recipientError("employeeId", "Bạn không có quyền xuất kho cho nhân viên");
+    if (employeeId && !(await teamEmployeeIds(db, actor)).includes(employeeId)) {
+      throw recipientError("employeeId", "Bạn chỉ được xuất kho cho mình hoặc thành viên nhóm mình");
+    }
     if (customerId && !(await isCustomerVisible(db, customerId, actor))) {
       throw recipientError("customerId", "Khách hàng không tồn tại hoặc không thuộc phạm vi của bạn");
     }

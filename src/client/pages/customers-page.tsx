@@ -27,7 +27,7 @@ import { useEntityDialog } from "@/hooks/use-entity-dialog";
 import { useListParams } from "@/hooks/use-list-params";
 import { toQueryString, useDeleteResource, useResourceList } from "@/lib/resource";
 
-/** Chỉ Admin (có quyền xem danh sách nhân viên) mới lọc theo người chăm sóc. */
+/** Admin và Quản lý (có quyền xem danh sách nhân viên, Quản lý chỉ thấy nhóm mình) lọc theo người chăm sóc. */
 function CareEmployeeFilter({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const { options } = useEmployeeOptions();
   return (

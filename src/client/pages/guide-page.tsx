@@ -119,7 +119,7 @@ const SECTIONS: Section[] = [
             [<B key="a">Quản trị (toàn quyền)</B>, "Toàn bộ hệ thống: Tổng quan, Công việc (mọi công việc), Nhân viên, Khách hàng, Sản phẩm, Bao bì, Quản lý kho, Báo cáo, Thu - Chi, Người dùng, Nhóm, Nhật ký hoạt động, Cài đặt."],
             [
               <B key="m">Quản lý</B>,
-              "Công việc của nhóm mình (tạo, giao, sửa, đổi mọi trạng thái kể cả Hủy), thêm / bớt thành viên nhóm mình, Khách hàng (kể cả thêm / sửa khách VIP), Sản phẩm, Bao bì, Quản lý kho, Báo cáo. Không xoá công việc, không vào Người dùng, Cài đặt.",
+              "Công việc của nhóm mình (tạo, giao, sửa, đổi mọi trạng thái kể cả Hủy), thêm / bớt thành viên nhóm mình, xem hồ sơ Nhân viên của nhóm mình (không thấy lương, không sửa), Khách hàng của mình và của thành viên nhóm (xem, sửa, xoá, giao người chăm sóc trong nhóm; kể cả khách VIP), Sản phẩm, Bao bì, Quản lý kho (xuất cho khách và thành viên trong nhóm), Báo cáo. Không xoá công việc, không vào Người dùng, Cài đặt.",
             ],
             [
               <B key="e">Nhân viên</B>,
@@ -244,6 +244,7 @@ const SECTIONS: Section[] = [
           <li>Nhân viên muốn đăng nhập hệ thống cần có tài khoản riêng, tạo ở mục <B>Người dùng</B>.</li>
         </Bullets>
         <Note tone="warn">Xoá là xoá hẳn, không khôi phục được. Khách hàng và khách tiềm năng họ phụ trách trở về "Chưa phân công". Nhân viên đã nhận hàng trên phiếu xuất kho thì không xoá được; nếu nhân viên nghỉ việc, hãy đổi trạng thái thay vì xoá.</Note>
+        <Note>Quản lý (trưởng nhóm) chỉ thấy hồ sơ của mình và thành viên nhóm mình, không thấy lương, không thêm / sửa / xoá. Thêm, sửa, xoá hồ sơ chỉ Quản trị làm.</Note>
       </>
     ),
   },
@@ -494,6 +495,7 @@ const SECTIONS: Section[] = [
         </Steps>
         <H3>Quản lý: thêm / bớt thành viên nhóm mình</H3>
         <p>Vào <B>Nhóm</B> → <B>Thành viên</B>. Chỉ chọn được người đã có tài khoản; nhân viên chưa có tài khoản cần nhờ Quản trị tạo. Quản lý không đổi trưởng nhóm, không tạo hay xoá nhóm.</p>
+        <p>Là trưởng nhóm, Quản lý còn: xem hồ sơ <B>Nhân viên</B> của thành viên; xem, sửa, xoá và giao lại <B>Khách hàng</B> mà thành viên đang chăm sóc hoặc đã tạo; <B>xuất kho</B> cho các khách đó và cấp phát cho thành viên. Bớt một người khỏi nhóm thì các quyền này với người đó mất ngay.</p>
         <Note>Mỗi người chỉ thuộc một nhóm. Nhân viên đã nghỉ việc không hiện trong danh sách. Xoá nhóm không xoá công việc đã giao.</Note>
       </>
     ),

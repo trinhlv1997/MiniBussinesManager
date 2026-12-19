@@ -1,7 +1,7 @@
-import { and, asc, count, desc, eq, getTableColumns, gte, lt, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, getTableColumns, gte, inArray, lt, or, sql } from "drizzle-orm";
 import { formatDateTime, vnDayEndUtc, vnDayStartUtc } from "@shared/format";
 import { CUSTOMER_TIER_LABELS, CUSTOMER_TYPE_LABELS } from "@shared/labels";
-import { canAssignTier, seesAllCustomers } from "@shared/permissions";
+import { canAssignTier, seesAllCustomers, seesTeamScope } from "@shared/permissions";
 import { toSearchText } from "@shared/text";
 import type { Customer, CustomerDetail, CustomerNote } from "@shared/types";
 import type { CustomerInput, CustomerListQuery } from "@shared/validation/entities";
@@ -23,6 +23,7 @@ import {
   runBatch,
   toPage,
 } from "../lib/db";
+import { teamEmployeeIds, teamMemberEmployeeIds, teamMemberUserIds } from "./team-scope";
 
 const tableColumns = omit(getTableColumns(customers), ["searchText"]);
 /**
@@ -76,20 +77,27 @@ function rethrow(error: unknown): never {
 
 /**
  * Phạm vi khách hàng theo vai trò (shared/permissions.ts): Admin thấy tất cả; Employee chỉ thấy khách
- * được phân công cho hồ sơ nhân viên của mình hoặc khách do chính mình tạo. Khách ngoài phạm vi được
- * xử lý như không tồn tại (404), để không lộ là có khách đó.
+ * được phân công cho hồ sơ nhân viên của mình hoặc khách do chính mình tạo; Quản lý thấy thêm khách của
+ * thành viên nhóm mình làm trưởng (theo cùng hai tiêu chí đó). Khách ngoài phạm vi được xử lý như không
+ * tồn tại (404), để không lộ là có khách đó.
  */
-function visibleTo(actor: Actor) {
+function visibleTo(db: Db, actor: Actor) {
   if (seesAllCustomers(actor.role)) return undefined;
   return or(
     eq(customers.createdBy, actor.id),
     actor.employeeId ? eq(customers.careEmployeeId, actor.employeeId) : undefined,
+    ...(seesTeamScope(actor.role)
+      ? [
+          inArray(customers.createdBy, teamMemberUserIds(db, actor.id)),
+          inArray(customers.careEmployeeId, teamMemberEmployeeIds(db, actor.id)),
+        ]
+      : []),
   );
 }
 
 export async function listCustomers(db: Db, query: CustomerListQuery, actor: Actor) {
   const where = and(
-    visibleTo(actor),
+    visibleTo(db, actor),
     query.type ? eq(customers.type, query.type) : undefined,
     query.tier ? eq(customers.tier, query.tier) : undefined,
     query.careEmployeeId ? eq(customers.careEmployeeId, query.careEmployeeId) : undefined,
@@ -112,23 +120,23 @@ export async function listCustomers(db: Db, query: CustomerListQuery, actor: Act
   return toPage<Customer>(items, totals[0]?.total ?? 0, query);
 }
 
-const visibleRow = (id: number, actor: Actor) => and(live(id), visibleTo(actor));
+const visibleRow = (db: Db, id: number, actor: Actor) => and(live(id), visibleTo(db, actor));
 
 async function findCustomer(db: Db, id: number, actor: Actor): Promise<Customer> {
-  const [row] = await db.select(columns).from(customers).leftJoin(employees, careEmployeeJoin).where(visibleRow(id, actor)).limit(1);
+  const [row] = await db.select(columns).from(customers).leftJoin(employees, careEmployeeJoin).where(visibleRow(db, id, actor)).limit(1);
   if (!row) throw notFound("Không tìm thấy khách hàng");
   return row;
 }
 
 /** Khách hàng có trong phạm vi của người thao tác không (dùng khi lập phiếu xuất). */
 export async function isCustomerVisible(db: Db, id: number, actor: Actor): Promise<boolean> {
-  const [row] = await db.select({ id: customers.id }).from(customers).where(visibleRow(id, actor)).limit(1);
+  const [row] = await db.select({ id: customers.id }).from(customers).where(visibleRow(db, id, actor)).limit(1);
   return Boolean(row);
 }
 
 export async function getCustomer(db: Db, id: number, actor: Actor): Promise<CustomerDetail> {
   const [rows, notes] = await db.batch([
-    db.select(columns).from(customers).leftJoin(employees, careEmployeeJoin).where(visibleRow(id, actor)).limit(1),
+    db.select(columns).from(customers).leftJoin(employees, careEmployeeJoin).where(visibleRow(db, id, actor)).limit(1),
     db
       .select(noteColumns)
       .from(customerNotes)
@@ -142,11 +150,21 @@ export async function getCustomer(db: Db, id: number, actor: Actor): Promise<Cus
 }
 
 /**
- * Employee không chọn người chăm sóc: khách mới tự giao cho hồ sơ nhân viên của chính họ,
- * và khi sửa thì giữ nguyên người chăm sóc hiện tại (chỉ Admin mới phân công lại).
+ * Người chăm sóc: Admin chọn bất kỳ ai. Quản lý chọn chính mình hoặc thành viên nhóm mình (giữ nguyên người
+ * cũ thì luôn được); khách mới không chọn ai thì tự giao cho chính họ, khi sửa thì được bỏ phân công.
+ * Employee không chọn: khách mới tự giao cho hồ sơ nhân viên của chính họ, khi sửa giữ nguyên người cũ.
  */
-function careEmployeeFor(actor: Actor, input: CustomerInput, existing?: Customer): number | null {
+async function careEmployeeFor(db: Db, actor: Actor, input: CustomerInput, existing?: Customer): Promise<number | null> {
   if (seesAllCustomers(actor.role)) return input.careEmployeeId;
+  if (seesTeamScope(actor.role)) {
+    const chosen = input.careEmployeeId ?? (existing ? null : actor.employeeId);
+    if (chosen === null || (existing && chosen === existing.careEmployeeId)) return chosen;
+    if (!(await teamEmployeeIds(db, actor)).includes(chosen)) {
+      const message = "Chỉ được giao khách cho bạn hoặc thành viên nhóm mình";
+      throw new ApiError(422, "VALIDATION_ERROR", message, { careEmployeeId: message });
+    }
+    return chosen;
+  }
   return existing ? existing.careEmployeeId : actor.employeeId;
 }
 
@@ -166,7 +184,7 @@ function assertTierAllowed(actor: Actor, tier: CustomerInput["tier"], existing?:
 
 export async function createCustomer(db: Db, actor: Actor, input: CustomerInput) {
   assertTierAllowed(actor, input.tier);
-  const careEmployeeId = careEmployeeFor(actor, input);
+  const careEmployeeId = await careEmployeeFor(db, actor, input);
   await assertCareEmployee(db, careEmployeeId);
   const code = input.code ?? (await nextCode(db, "customers", "KH"));
   try {
@@ -186,7 +204,7 @@ export async function createCustomer(db: Db, actor: Actor, input: CustomerInput)
 export async function updateCustomer(db: Db, actor: Actor, id: number, input: CustomerInput) {
   const existing = await findCustomer(db, id, actor);
   assertTierAllowed(actor, input.tier, existing);
-  const careEmployeeId = careEmployeeFor(actor, input, existing);
+  const careEmployeeId = await careEmployeeFor(db, actor, input, existing);
   await assertCareEmployee(db, careEmployeeId);
   const code = input.code ?? existing.code;
   try {
@@ -197,7 +215,7 @@ export async function updateCustomer(db: Db, actor: Actor, id: number, input: Cu
         .where(live(id)),
       auditQuery(db, actor.id, "customer.update", "customer", String(id), { code }),
     ]);
-    // Admin có thể đã giao khách cho người khác: đọc lại không theo phạm vi để vẫn trả kết quả.
+    // Admin / Quản lý có thể đã giao khách cho người khác (hoặc bỏ phân công): đọc lại không theo phạm vi để vẫn trả kết quả.
     return await findCustomer(db, id, { ...actor, role: "admin" });
   } catch (error) {
     rethrow(error);

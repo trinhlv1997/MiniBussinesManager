@@ -1,5 +1,6 @@
 import { Plus, Users } from "lucide-react";
 import { formatDate, formatVnd } from "@shared/format";
+import { canEditEmployees } from "@shared/permissions";
 import { EMPLOYEE_STATUS_LABELS } from "@shared/labels";
 import type { Employee } from "@shared/types";
 import { DataTable, type Column } from "@/components/common/data-table";
@@ -20,6 +21,7 @@ import {
   EmployeeDetailDialog,
   EmployeeFormDialog,
 } from "@/features/employees/employee-dialogs";
+import { useSession } from "@/features/auth/use-auth";
 import { useEntityDialog } from "@/hooks/use-entity-dialog";
 import { useListParams } from "@/hooks/use-list-params";
 import { toQueryString, useDeleteResource, useResourceList } from "@/lib/resource";
@@ -29,19 +31,26 @@ export default function EmployeesPage() {
   const dialog = useEntityDialog<Employee>();
   const list = useResourceList<Employee>(EMPLOYEES.key, EMPLOYEES.path, params.values);
   const remove = useDeleteResource(EMPLOYEES.key, EMPLOYEES.path);
+  // Quản lý (trưởng nhóm) chỉ xem hồ sơ nhóm mình: không lương, không thêm / sửa / xoá (server cũng chặn).
+  const role = useSession().data?.role;
+  const editable = role ? canEditEmployees(role) : false;
 
   const columns: Column<Employee>[] = [
     { key: "code", header: "Mã", sortKey: "code", cell: (row) => <span className="font-medium">{row.code}</span> },
     { key: "fullName", header: "Họ và tên", sortKey: "fullName", cardTitle: true, cell: (row) => row.fullName },
     { key: "phone", header: "Số điện thoại", className: "hidden md:table-cell", cell: (row) => row.phone ?? "—" },
     { key: "position", header: "Chức vụ", className: "hidden lg:table-cell", cell: (row) => row.position ?? "—" },
-    {
-      key: "baseSalary",
-      header: "Lương cơ bản",
-      sortKey: "baseSalary",
-      className: "hidden lg:table-cell text-right tabular-nums",
-      cell: (row) => (row.baseSalary === null ? "—" : formatVnd(row.baseSalary)),
-    },
+    ...(editable
+      ? [
+          {
+            key: "baseSalary",
+            header: "Lương cơ bản",
+            sortKey: "baseSalary",
+            className: "hidden lg:table-cell text-right tabular-nums",
+            cell: (row: Employee) => (row.baseSalary === null ? "—" : formatVnd(row.baseSalary)),
+          },
+        ]
+      : []),
     {
       key: "address",
       header: "Địa chỉ",
@@ -68,8 +77,8 @@ export default function EmployeesPage() {
         <RowActions
           label={row.fullName}
           onView={() => dialog.view(row)}
-          onEdit={() => dialog.edit(row)}
-          onDelete={() => dialog.remove(row)}
+          onEdit={editable ? () => dialog.edit(row) : undefined}
+          onDelete={editable ? () => dialog.remove(row) : undefined}
         />
       ),
     },
@@ -81,14 +90,16 @@ export default function EmployeesPage() {
     <>
       <PageHeader
         title="Nhân viên"
-        description="Quản lý hồ sơ và trạng thái làm việc của nhân viên."
+        description={editable ? "Quản lý hồ sơ và trạng thái làm việc của nhân viên." : "Hồ sơ của bạn và các thành viên nhóm bạn làm trưởng."}
         actions={
           <div className="flex gap-2">
             <ExportButton path={`/employees/export${toQueryString(filters)}`} fileName="nhan-vien" />
-            <Button onClick={dialog.create}>
-              <Plus aria-hidden />
-              Thêm mới
-            </Button>
+            {editable && (
+              <Button onClick={dialog.create}>
+                <Plus aria-hidden />
+                Thêm mới
+              </Button>
+            )}
           </div>
         }
       />

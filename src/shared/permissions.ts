@@ -36,7 +36,8 @@ const ROLE_MODULES: Record<Role, readonly Module[]> = {
   admin: MODULES,
   // Quản lý: như Nhân viên + Báo cáo, và quản lý công việc của nhóm mình (xem shared/tasks.ts).
   // "teams" với Quản lý: chỉ xem nhóm mình và thêm / bớt thành viên (services/teams.ts kiểm tra).
-  manager: ["strategy", "tasks", "attendance", "teams", "customers", "leads", "products", "packaging", "inventory", "reports"],
+  // "employees" với Quản lý: chỉ xem hồ sơ của mình + thành viên nhóm mình (xem seesTeamScope).
+  manager: ["strategy", "tasks", "attendance", "teams", "employees", "customers", "leads", "products", "packaging", "inventory", "reports"],
   employee: ["strategy", "tasks", "attendance", "customers", "leads", "products", "packaging", "inventory"],
 };
 
@@ -64,6 +65,17 @@ export const canEditAttendance = (role: Role) => role === "admin";
  * hoặc khách do chính mình tạo. Admin thấy tất cả.
  */
 export const seesAllCustomers = (role: Role) => role === "admin";
+
+/**
+ * Trưởng nhóm (vai trò Quản lý): phạm vi = chính mình + thành viên những nhóm mình làm trưởng
+ * (services/team-scope.ts). Trong phạm vi đó: xem hồ sơ Nhân viên (không thấy lương, không thêm / sửa / xoá),
+ * toàn quyền Khách hàng của các thành viên (xem, sửa, xoá, giao người chăm sóc trong nhóm) và xuất kho
+ * cho khách / thành viên trong nhóm. Quản lý chưa làm trưởng nhóm nào thì phạm vi chỉ có chính mình.
+ */
+export const seesTeamScope = (role: Role) => role === "manager";
+
+/** Thêm / sửa / xoá hồ sơ nhân viên và xem lương cơ bản: chỉ Quản trị. */
+export const canEditEmployees = (role: Role) => role === "admin";
 
 /** Hạng khách hàng chỉ Quản trị và Quản lý được đặt (thêm mới hoặc đổi sang / đổi khỏi hạng này). */
 export const RESTRICTED_TIERS: readonly string[] = ["vip"];
