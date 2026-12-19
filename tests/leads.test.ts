@@ -206,3 +206,38 @@ describe("leads: Cần xử lý (follow-up overdue)", () => {
     expect((await summary()).overdue).toBe(1);
   });
 });
+
+describe("leads: updating the note restarts care", () => {
+  type Row = { status: string; startDate: string | null; note: string | null };
+  const put = async (id: number, body: object) => {
+    const response = await as(admin).send(`/api/leads/${id}`, "PUT", body);
+    expect(response.status).toBe(200);
+    return data<Row>(response);
+  };
+  const old = addDays(vnToday(), -10);
+
+  it("moves the start date to today when the note changes", async () => {
+    const row = await create(admin, lead({ startDate: old }));
+    expect(await put(row.id, lead({ startDate: old, note: "Đã gọi lại, hẹn tuần sau" }))).toMatchObject({ startDate: vnToday(), status: "caring" });
+  });
+
+  it("starts care for a lead not contacted yet", async () => {
+    const row = await create(admin, lead({ startDate: null }));
+    expect(row.status).toBe("new");
+    expect(await put(row.id, lead({ startDate: null, note: "Đã nhắn Zalo" }))).toMatchObject({ startDate: vnToday(), status: "caring" });
+  });
+
+  it("keeps the date when the note is unchanged or cleared, or the date is set in the same save", async () => {
+    const row = await create(admin, lead({ startDate: old }));
+    expect((await put(row.id, lead({ startDate: old, address: "Cầu Giấy" }))).startDate).toBe(old);
+    expect((await put(row.id, lead({ startDate: old, note: "" }))).startDate).toBe(old);
+    const picked = addDays(vnToday(), -3);
+    expect((await put(row.id, lead({ startDate: picked, note: "Ghi chú mới" }))).startDate).toBe(picked);
+  });
+
+  it("does not touch lost leads", async () => {
+    const row = await create(admin, lead({ startDate: old }));
+    expect((await as(admin).send(`/api/leads/${row.id}/lost`, "POST", { reason: "Chê giá" })).status).toBe(200);
+    expect(await put(row.id, lead({ startDate: old, note: "Gọi lại vẫn chê" }))).toMatchObject({ startDate: old, status: "lost" });
+  });
+});

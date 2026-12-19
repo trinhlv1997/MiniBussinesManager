@@ -165,12 +165,25 @@ const assertOpen = (lead: Lead) => {
   if (lead.status === "converted") throw invalid("status", "Khách đã được thêm vào danh sách khách hàng, không sửa được hồ sơ tiềm năng");
 };
 
+/**
+ * Cập nhật ghi chú = vừa chăm sóc khách: hồ sơ đang mở có ghi chú mới (khác cũ, không rỗng) thì ngày bắt đầu
+ * chăm sóc thành hôm nay (khách Chưa liên hệ chuyển Đang chăm sóc, nhắc quá hạn tính lại từ hôm nay).
+ * Người dùng tự đổi ngày trong cùng lần lưu thì giữ ngày họ chọn.
+ */
+function careStartDate(existing: Lead, input: LeadInput): string | null {
+  const startDate = input.startDate ?? null;
+  const noteChanged = Boolean(input.note?.trim()) && (input.note ?? null) !== (existing.note ?? null);
+  const dateUntouched = startDate === (existing.startDate ?? null);
+  return isLeadOpen(existing.status) && noteChanged && dateUntouched ? vnToday() : startDate;
+}
+
 export async function updateLead(db: Db, actor: Actor, id: number, input: LeadInput): Promise<Lead> {
   const existing = await findLead(db, id, actor);
   assertOpen(existing);
   const picEmployeeId = picFor(actor, input, existing);
   await assertPic(db, picEmployeeId);
   if (input.phone !== existing.phone) await assertPhoneFree(db, input.phone!, id);
+  const startDate = careStartDate(existing, input);
   await runBatch(db, [
     db
       .update(leads)
@@ -178,8 +191,9 @@ export async function updateLead(db: Db, actor: Actor, id: number, input: LeadIn
         ...input,
         phone: input.phone!,
         picEmployeeId,
+        startDate,
         // Hồ sơ đang mở: điền / xoá ngày bắt đầu chăm sóc thì chuyển Đang chăm sóc / Chưa liên hệ.
-        status: isLeadOpen(existing.status) ? leadOpenStatus(input.startDate) : existing.status,
+        status: isLeadOpen(existing.status) ? leadOpenStatus(startDate) : existing.status,
         searchText: searchTextOf(input),
         updatedBy: actor.id,
       })

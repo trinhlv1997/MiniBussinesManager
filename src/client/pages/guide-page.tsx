@@ -291,6 +291,7 @@ const SECTIONS: Section[] = [
           <li>Vào <B>Khách tiềm năng</B> → <B>Thêm khách</B>: nhập tên, <B>số điện thoại</B> (bắt buộc), địa chỉ, ghi chú.</li>
           <li>Chọn <B>Loại</B> (NPP / Đại lý / Khách lẻ), <B>mức độ tiềm năng</B> (Cao / Trung bình / Thấp) và <B>nguồn</B> quảng cáo nếu biết.</li>
           <li><B>Ngày bắt đầu chăm sóc</B>: để trống khi chưa liên hệ được khách, khách ở trạng thái <B>Chưa liên hệ</B>. Khi gọi được, bấm <B>Bắt đầu chăm sóc</B> (lấy ngày hôm nay) hoặc điền ngày, khách chuyển sang <B>Đang chăm sóc</B>.</li>
+          <li>Mỗi lần <B>cập nhật ghi chú</B> (ghi nội dung mới), ngày bắt đầu chăm sóc tự đổi thành <B>hôm nay</B>: khách Chưa liên hệ chuyển Đang chăm sóc, nhãn "Cần xử lý" tính lại từ hôm nay. Nếu cùng lúc bạn tự sửa ngày thì giữ ngày bạn chọn; xoá trắng ghi chú thì không đổi ngày.</li>
           <li><B>PIC</B>: Quản lý, Quản trị chọn nhân viên chăm sóc; Nhân viên tự nhập thì khách tự giao cho chính mình.</li>
         </Steps>
         <Note>Số điện thoại đã có trong khách tiềm năng hoặc đã là khách hàng sẽ bị báo trùng, kèm tên và người đang phụ trách, để hai người không cùng gọi một khách.</Note>
