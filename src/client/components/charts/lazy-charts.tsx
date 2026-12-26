@@ -4,7 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 // Recharts is the largest dependency, so it only loads on pages that draw charts.
-const load = <K extends "MovementChart" | "SalesChart" | "TrendChart" | "CountChart" | "CategoryChart">(name: K) =>
+const load = <K extends "MovementChart" | "SalesChart" | "RevenueChart" | "TrendChart" | "CountChart" | "CategoryChart">(name: K) =>
   lazy(async () => {
     const module = await import("./charts");
     return { default: module[name] as ComponentType<ComponentProps<(typeof module)[K]>> };
@@ -12,6 +12,7 @@ const load = <K extends "MovementChart" | "SalesChart" | "TrendChart" | "CountCh
 
 export const MovementChart = load("MovementChart");
 export const SalesChart = load("SalesChart");
+export const RevenueChart = load("RevenueChart");
 export const TrendChart = load("TrendChart");
 export const CountChart = load("CountChart");
 export const CategoryChart = load("CategoryChart");

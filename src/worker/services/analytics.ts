@@ -1,5 +1,5 @@
 import { type SQL, sql } from "drizzle-orm";
-import { addDays, daysBetween, vnDayEndUtc, vnDayStartUtc } from "@shared/format";
+import { addDays, daysBetween, vnDayEndUtc, vnDayStartUtc, vnToday } from "@shared/format";
 import type {
   CategoryStock,
   CountPoint,
@@ -7,6 +7,7 @@ import type {
   DashboardCharts,
   DashboardSummary,
   EmployeeReport,
+  PersonalDashboard,
   InventoryHistoryRow,
   InventoryReport,
   ProductReport,
@@ -17,6 +18,9 @@ import type {
 import type { DateRange, ReportQuery } from "@shared/validation/reports";
 import type { Db } from "../../db/client";
 import { rawQuery, readBatch } from "../lib/db";
+import type { Actor } from "../env";
+import { leadOverdueCutoff } from "@shared/leads";
+import { getSettings } from "./settings";
 
 /** Longer ranges are shown per month so charts stay readable. */
 const MAX_DAILY_POINTS = 92;
@@ -120,7 +124,7 @@ type SalesDay = { day: string; documents: number; revenue: number; cost: number 
  * Doanh thu GỒM VAT (số tiền khách trả, quyết toán thuế làm riêng): tiền hàng − chiết khấu + VAT của từng phiếu,
  * VAT làm tròn theo phiếu giống phiếu in (shared/vat.ts). Giá vốn là giá nhập lúc xác nhận phiếu.
  */
-const salesQuery = (db: Db, range: DateRange) =>
+const salesQuery = (db: Db, range: DateRange, scope: SQL = sql`1 = 1`) =>
   rawQuery<SalesDay>(db, sql`
     SELECT day, COUNT(*) AS documents,
       SUM(net + CASE WHEN vat_rate IS NULL THEN 0 ELSE (net * vat_rate + 50) / 100 END) AS revenue,
@@ -136,6 +140,7 @@ const salesQuery = (db: Db, range: DateRange) =>
           SELECT 1 FROM inventory_transactions r
           WHERE r.reversal_of_id = t.id AND r.status = 'confirmed'
         )
+        AND ${scope}
       GROUP BY t.id
     )
     GROUP BY day`);
@@ -426,5 +431,102 @@ export async function getInventoryReport(db: Db, query: ReportQuery): Promise<In
       page: query.page,
       pageSize: query.pageSize,
     },
+  };
+}
+
+const PERSONAL_LIST_SIZE = 6;
+
+/**
+ * Tổng quan của tôi (mọi vai trò): chỉ số liệu của chính tài khoản, không gộp nhóm như phạm vi Quản lý.
+ * - Khách hàng: khách mình chăm sóc hoặc tự tạo (giống phạm vi của Nhân viên).
+ * - Khách tiềm năng: mình phụ trách (PIC) hoặc tự nhập. Công việc: giao cho mình. Phiếu xuất: do mình lập.
+ * - Doanh số: phiếu bán (cùng điều kiện với Tổng quan công ty) cho khách mình đang chăm sóc; tài khoản chưa
+ *   gắn hồ sơ nhân viên thì không có doanh số. Không trả giá vốn / lợi nhuận.
+ */
+export async function getPersonalDashboard(db: Db, actor: Actor, range: DateRange): Promise<PersonalDashboard> {
+  const me = actor.id;
+  const employee = actor.employeeId ?? null;
+  const fromUtc = vnDayStartUtc(range.from);
+  const toUtc = vnDayEndUtc(range.to);
+  const today = vnToday();
+  const { leadFollowUpDays } = await getSettings(db);
+  const overdueCutoff = leadOverdueCutoff(today, leadFollowUpDays);
+  const myCustomers = sql`(c.care_employee_id = ${employee} OR c.created_by = ${me})`;
+  const myLeads = sql`(l.pic_employee_id = ${employee} OR l.created_by = ${me})`;
+  const caredBy = sql`t.customer_id IN (SELECT id FROM customers WHERE care_employee_id = ${employee})`;
+
+  const results = await readBatch(db, [
+    rawQuery(db, sql`
+      SELECT COUNT(*) AS total,
+        COALESCE(SUM(c.created_at >= ${fromUtc} AND c.created_at < ${toUtc}), 0) AS newInRange
+      FROM customers c WHERE ${myCustomers}`),
+    rawQuery(db, sql`
+      SELECT COALESCE(SUM(l.status = 'new'), 0) AS new,
+        COALESCE(SUM(l.status = 'caring'), 0) AS caring,
+        COALESCE(SUM(l.status = 'converted'), 0) AS converted,
+        COALESCE(SUM(l.status = 'lost'), 0) AS lost,
+        COALESCE(SUM(l.status = 'caring' AND l.start_date <= ${overdueCutoff}), 0) AS overdue,
+        COALESCE(SUM(l.converted_at >= ${fromUtc} AND l.converted_at < ${toUtc}), 0) AS convertedInRange
+      FROM leads l WHERE ${myLeads}`),
+    rawQuery(db, sql`
+      SELECT COALESCE(SUM(status = 'open'), 0) AS open,
+        COALESCE(SUM(status = 'in_progress'), 0) AS inProgress,
+        COALESCE(SUM(status = 'review'), 0) AS review,
+        COALESCE(SUM(status IN ('open', 'in_progress', 'review') AND due_date < ${today}), 0) AS overdue,
+        COALESCE(SUM(status = 'done' AND completed_at >= ${fromUtc} AND completed_at < ${toUtc}), 0) AS doneInRange
+      FROM tasks WHERE assignee_id = ${me}`),
+    rawQuery(db, sql`
+      SELECT COALESCE(SUM(status = 'draft'), 0) AS drafts,
+        COALESCE(SUM(status = 'confirmed' AND transaction_date BETWEEN ${range.from} AND ${range.to}), 0) AS confirmedInRange
+      FROM inventory_transactions WHERE type = 'export' AND created_by = ${me}`),
+    rawQuery(db, sql`
+      SELECT id, title, status, priority, due_date AS dueDate
+      FROM tasks
+      WHERE assignee_id = ${me} AND status IN ('open', 'in_progress', 'review')
+      ORDER BY due_date, id LIMIT ${PERSONAL_LIST_SIZE}`),
+    rawQuery(db, sql`
+      SELECT l.id, l.name, l.phone, l.start_date AS startDate
+      FROM leads l
+      WHERE ${myLeads} AND l.status = 'caring' AND l.start_date <= ${overdueCutoff}
+      ORDER BY l.start_date, l.id LIMIT ${PERSONAL_LIST_SIZE}`),
+    rawQuery(db, sql`
+      SELECT t.id, t.code, t.status, t.transaction_date AS transactionDate,
+        COALESCE(c.name, e.full_name) AS recipientName,
+        COALESCE((SELECT SUM(ABS(i.quantity_delta)) FROM inventory_transaction_items i WHERE i.transaction_id = t.id), 0) AS totalQuantity
+      FROM inventory_transactions t
+      LEFT JOIN customers c ON c.id = t.customer_id
+      LEFT JOIN employees e ON e.id = t.employee_id
+      WHERE t.type = 'export' AND t.created_by = ${me} AND t.status <> 'cancelled'
+      ORDER BY t.transaction_date DESC, t.id DESC LIMIT ${PERSONAL_LIST_SIZE}`),
+    salesQuery(db, range, employee === null ? sql`0 = 1` : caredBy),
+  ]);
+  const [customers, leads, tasks, exports, upcomingTasks, overdueLeads, recentExports, sales] = results as [
+    PersonalDashboard["customers"][],
+    PersonalDashboard["leads"][],
+    PersonalDashboard["tasks"][],
+    PersonalDashboard["exports"][],
+    PersonalDashboard["upcomingTasks"],
+    PersonalDashboard["overdueLeads"],
+    PersonalDashboard["recentExports"],
+    SalesDay[],
+  ];
+  const byPeriod = new Map<string, number>();
+  for (const row of sales) byPeriod.set(periodOf(row.day, range), (byPeriod.get(periodOf(row.day, range)) ?? 0) + row.revenue);
+  return {
+    sales:
+      employee === null
+        ? null
+        : {
+            revenue: sales.reduce((total, row) => total + row.revenue, 0),
+            documents: sales.reduce((total, row) => total + row.documents, 0),
+            series: periodsOf(range).map((period) => ({ period, revenue: byPeriod.get(period) ?? 0 })),
+          },
+    customers: customers[0]!,
+    leads: leads[0]!,
+    tasks: tasks[0]!,
+    exports: exports[0]!,
+    upcomingTasks,
+    overdueLeads,
+    recentExports,
   };
 }

@@ -10,6 +10,7 @@ import { homePathFor } from "./navigation";
 
 const LoginPage = lazy(() => import("@/pages/login-page"));
 const DashboardPage = lazy(() => import("@/pages/dashboard-page"));
+const MyDashboardPage = lazy(() => import("@/pages/my-dashboard-page"));
 const EmployeesPage = lazy(() => import("@/pages/employees-page"));
 const CustomersPage = lazy(() => import("@/pages/customers-page"));
 const ProductsPage = lazy(() => import("@/pages/products-page"));
@@ -65,6 +66,7 @@ export const router = createBrowserRouter([
     errorElement: <RouteError />,
     children: [
       { path: "/", element: <Guard module="dashboard"><DashboardPage /></Guard> },
+      { path: "/cua-toi", element: <MyDashboardPage /> },
       { path: "/cong-viec", element: <Guard module="tasks"><TasksPage /></Guard> },
       { path: "/cham-cong", element: <Guard module="attendance"><AttendancePage /></Guard> },
       { path: "/nhom", element: <Guard module="teams"><TeamsPage /></Guard> },

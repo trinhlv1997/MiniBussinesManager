@@ -645,3 +645,25 @@ export type AppNotification = {
   /** Đường dẫn màn hình chi tiết (trong app, không gồm base path). */
   to: string;
 };
+
+/**
+ * Tổng quan của tôi: số liệu của riêng tài khoản đang đăng nhập (mọi vai trò), không theo phạm vi nhóm.
+ * Doanh số tính từ khách hàng mà hồ sơ nhân viên của tài khoản đang chăm sóc (null khi tài khoản chưa gắn nhân viên).
+ */
+export type PersonalDashboard = {
+  sales: { revenue: number; documents: number; series: { period: string; revenue: number }[] } | null;
+  customers: { total: number; newInRange: number };
+  leads: LeadSummary & { convertedInRange: number };
+  tasks: { open: number; inProgress: number; review: number; overdue: number; doneInRange: number };
+  exports: { drafts: number; confirmedInRange: number };
+  upcomingTasks: { id: number; title: string; status: TaskStatus; priority: TaskPriority; dueDate: string }[];
+  overdueLeads: { id: number; name: string; phone: string; startDate: string | null }[];
+  recentExports: {
+    id: number;
+    code: string;
+    status: TransactionStatus;
+    transactionDate: string;
+    recipientName: string | null;
+    totalQuantity: number;
+  }[];
+};

@@ -2,6 +2,7 @@ import {
   BookOpen,
   Boxes,
   CalendarCheck,
+  Gauge,
   ClipboardList,
   Compass,
   Megaphone,
@@ -38,6 +39,12 @@ export const NAVIGATION: NavigationItem[] = [
     module: "dashboard",
     icon: LayoutDashboard,
     description: "Tình hình thiết bị điện, đồ điện tử, tồn kho và khách hàng của công ty.",
+  },
+  {
+    path: "/cua-toi",
+    label: "Tổng quan của tôi",
+    icon: Gauge,
+    description: "Công việc, khách hàng, khách tiềm năng, phiếu xuất và doanh số của riêng bạn.",
   },
   {
     path: "/cong-viec",
@@ -165,7 +172,7 @@ type Can = (module: Module) => boolean;
 export const visibleNavigation = (can: Can) =>
   NAVIGATION.filter((item) => !item.hidden && (!item.module || can(item.module)));
 
-/** Trang đầu tiên vai trò được vào (Quản lý / Nhân viên không có Tổng quan nên vào Công việc). */
+/** Trang đầu tiên vai trò được vào (Quản lý / Nhân viên không có Tổng quan công ty nên vào Tổng quan của tôi). */
 export const homePathFor = (can: Can) => visibleNavigation(can)[0]?.path ?? "/tai-khoan";
 
 export function findNavigationItem(pathname: string): NavigationItem | undefined {

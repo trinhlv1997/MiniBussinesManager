@@ -145,6 +145,31 @@ export function SalesChart({ data }: { data: SalesPoint[] }) {
   );
 }
 
+/** Doanh số theo thời gian (không kèm lợi nhuận): dùng ở Tổng quan của tôi. */
+export function RevenueChart({ data }: { data: { period: string; revenue: number }[] }) {
+  return (
+    <div role="img" aria-label="Biểu đồ doanh số theo thời gian">
+      <ResponsiveContainer width="100%" height={HEIGHT}>
+        <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          {axes(56, compactNumber)}
+          <Tooltip
+            cursor={{ fill: "var(--muted)" }}
+            content={({ active, label, payload }) => (
+              <ChartTooltip
+                active={active}
+                title={label ? periodLabel(String(label)) : ""}
+                payload={payload as unknown as TooltipEntry[]}
+                format={formatVnd}
+              />
+            )}
+          />
+          <Bar dataKey="revenue" name="Doanh số" fill={REVENUE} radius={[4, 4, 0, 0]} maxBarSize={20} isAnimationActive={false} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
 export function TrendChart({
   data,
   dataKey,

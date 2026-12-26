@@ -204,6 +204,22 @@ const SECTIONS: Section[] = [
     ),
   },
   {
+    id: "tong-quan-cua-toi",
+    title: "Tổng quan của tôi",
+    body: (
+      <>
+        <p>Mọi tài khoản đều có trang <B>Tổng quan của tôi</B>, chỉ hiện số liệu của <B>chính mình</B>. Quản lý và Nhân viên vào thẳng trang này sau khi đăng nhập.</p>
+        <Bullets>
+          <li><B>Doanh số của tôi:</B> phiếu xuất đã xác nhận cho khách hàng <B>mình đang chăm sóc</B> (gồm VAT, trừ phiếu đã đảo ngược). Tài khoản chưa gắn hồ sơ nhân viên thì chưa tính doanh số.</li>
+          <li><B>Phiếu xuất:</B> phiếu mình lập, gồm phiếu nháp đang chờ xác nhận (khách nhận thì Xác nhận, khách từ chối thì Xoá).</li>
+          <li><B>Công việc:</B> việc được giao cho mình: đang làm, quá hạn, đã hoàn thành.</li>
+          <li><B>Khách hàng / Khách tiềm năng:</B> khách mình chăm sóc hoặc tự tạo, khách cần gọi lại vì đã quá số ngày chăm sóc trong Cài đặt.</li>
+          <li>Chọn khoảng thời gian ở góc phải. Bấm vào từng thẻ để mở màn hình chi tiết.</li>
+        </Bullets>
+      </>
+    ),
+  },
+  {
     id: "chien-luoc",
     title: "Chiến lược",
     module: "strategy",

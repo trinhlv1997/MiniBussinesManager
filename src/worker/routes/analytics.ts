@@ -21,6 +21,7 @@ import {
   getDashboardSummary,
   getEmployeeReport,
   getInventoryReport,
+  getPersonalDashboard,
   getProductReport,
   inventoryHistoryCount,
   inventoryHistoryQuery,
@@ -51,6 +52,11 @@ export const dashboardRoutes = new Hono<AppEnv>()
   .get("/charts", async (c) =>
     ok(c, await getDashboardCharts(createDb(c.env.DB), parseQuery(c, dateRangeQuery))),
   );
+
+/** Tổng quan của tôi: mọi tài khoản đăng nhập đều xem được, số liệu chỉ của chính mình. */
+export const personalRoutes = new Hono<AppEnv>().get("/dashboard", async (c) =>
+  ok(c, await getPersonalDashboard(createDb(c.env.DB), c.get("admin"), parseQuery(c, dateRangeQuery))),
+);
 
 export const reportRoutes = new Hono<AppEnv>()
   .get("/employees", async (c) =>

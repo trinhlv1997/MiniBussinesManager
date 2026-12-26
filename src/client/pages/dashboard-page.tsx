@@ -14,10 +14,7 @@ import {
   UserPlus,
   UserRound,
   Users,
-  type LucideIcon,
 } from "lucide-react";
-import type { ReactNode } from "react";
-import { Link } from "react-router";
 import { formatDate, formatNumber, formatVnd } from "@shared/format";
 import type { Module } from "@shared/permissions";
 import type { DashboardCharts, DashboardSummary, StockAlertProduct } from "@shared/types";
@@ -28,13 +25,11 @@ import { ErrorState } from "@/components/common/states";
 import {
   CustomerTypeBadge,
   DocumentTypeBadge,
-  IconChip,
   StatCard,
   StatusBadge,
   type StatTone,
 } from "@/components/common/status";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ListCard, ListRow } from "@/components/common/list-card";
 import { useCan } from "@/features/auth/use-auth";
 import { useDateRange } from "@/hooks/use-date-range";
 import { apiRequest } from "@/lib/api";
@@ -43,53 +38,8 @@ import { toQueryString } from "@/lib/resource";
 const IMPORTANT_CHART = "var(--primary)";
 const SECONDARY_CHART = "var(--chart-neutral)";
 
-function ListCard({
-  title,
-  icon,
-  tone,
-  to,
-  empty,
-  loading,
-  children,
-}: {
-  title: string;
-  icon: LucideIcon;
-  tone: StatTone;
-  to: string;
-  empty: string;
-  loading: boolean;
-  children: ReactNode[] | undefined;
-}) {
-  return (
-    <Card className="min-w-0 gap-3">
-      <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <IconChip icon={icon} tone={tone} />
-          {title}
-        </CardTitle>
-        <Link to={to} className="text-sm text-primary hover:underline">Xem tất cả</Link>
-      </CardHeader>
-      <CardContent>
-        {loading && <Skeleton className="h-32 w-full" />}
-        {children?.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{empty}</p>}
-        {children && children.length > 0 && <ul className="divide-y">{children}</ul>}
-      </CardContent>
-    </Card>
-  );
-}
-
-const Row = ({ title, subtitle, end }: { title: string; subtitle: string; end: ReactNode }) => (
-  <li className="flex items-center justify-between gap-3 py-2 text-sm">
-    <div className="min-w-0">
-      <p className="truncate">{title}</p>
-      <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
-    </div>
-    <span className="shrink-0 text-right tabular-nums">{end}</span>
-  </li>
-);
-
 const stockRow = (tone: "warning" | "danger") => (product: StockAlertProduct) => (
-  <Row
+  <ListRow
     key={product.id}
     title={product.name}
     subtitle={`${product.sku} · Tối thiểu ${formatNumber(product.minStock)}`}
@@ -216,7 +166,7 @@ export default function DashboardPage() {
             </ListCard>
             <ListCard title="Khách hàng mới" icon={UserPlus} tone="neutral" to="/khach-hang" empty="Không có khách hàng mới trong khoảng này." loading={loading}>
               {data?.newCustomers.map((customer) => (
-                <Row
+                <ListRow
                   key={customer.id}
                   title={customer.name}
                   subtitle={`${customer.code} · ${formatDate(customer.createdAt)}`}
@@ -226,7 +176,7 @@ export default function DashboardPage() {
             </ListCard>
             <ListCard title="Giao dịch kho gần đây" icon={ClipboardList} tone="neutral" to="/kho?tab=history" empty="Chưa có giao dịch kho." loading={loading}>
               {data?.recentTransactions.map((document) => (
-                <Row
+                <ListRow
                   key={document.id}
                   title={document.code}
                   subtitle={formatDate(document.transactionDate)}
