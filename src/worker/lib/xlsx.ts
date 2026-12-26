@@ -38,7 +38,7 @@ const INVALID_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
 // eslint-disable-next-line no-control-regex -- detects the same control characters as INVALID_XML
 const NEEDS_ESCAPE = /[&<>"\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/;
 
-const escapeXml = (text: string) =>
+export const escapeXml = (text: string) =>
   // Most cells contain nothing to escape; skip the five regex passes for them.
   !NEEDS_ESCAPE.test(text)
     ? text
@@ -142,10 +142,17 @@ function sheetXml(headers: string[], rows: CellValue[][]): string {
 /** Excel sheet names: max 31 characters and none of : \ / ? * [ ] */
 const safeSheetName = (name: string) => name.replace(/[:\\/?*[\]]/g, " ").trim().slice(0, 31) || "Sheet1";
 
-function workbookFiles(sheetName: string, headers: string[], rows: CellValue[][]): [string, string][] {
-  const name = escapeXml(safeSheetName(sheetName));
-  const lastColumn = columnName(Math.max(headers.length - 1, 0));
-  const filterRange = `'${name.replace(/'/g, "''")}'!$A$1:$${lastColumn}$${rows.length + 1}`;
+export const sheetNameOf = (name: string) => escapeXml(safeSheetName(name));
+
+/**
+ * The fixed parts of a one-sheet workbook around a ready-made sheet XML and stylesheet.
+ * `definedNames` is raw <definedName> XML (filter range, print titles...); `recalculate` makes Excel
+ * recompute formulas when the file opens (cached values are still written for viewers that do not).
+ */
+export function workbookFiles(options: { sheetName: string; sheetXml: string; styles: string; definedNames?: string; recalculate?: boolean }): [string, string][] {
+  const name = sheetNameOf(options.sheetName);
+  const defined = options.definedNames ? `<definedNames>${options.definedNames}</definedNames>` : "";
+  const calc = options.recalculate ? '<calcPr calcId="191029" fullCalcOnLoad="1"/>' : "";
   return [
     [
       "[Content_Types].xml",
@@ -157,15 +164,28 @@ function workbookFiles(sheetName: string, headers: string[], rows: CellValue[][]
     ],
     [
       "xl/workbook.xml",
-      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets><sheet name="${name}" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">${filterRange}</definedName></definedNames></workbook>`,
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets><sheet name="${name}" sheetId="1" r:id="rId1"/></sheets>${defined}${calc}</workbook>`,
     ],
     [
       "xl/_rels/workbook.xml.rels",
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
     ],
-    ["xl/styles.xml", STYLES],
-    ["xl/worksheets/sheet1.xml", sheetXml(headers, rows)],
+    ["xl/styles.xml", options.styles],
+    ["xl/worksheets/sheet1.xml", options.sheetXml],
   ];
+}
+
+
+function listWorkbookFiles(sheetName: string, headers: string[], rows: CellValue[][]): [string, string][] {
+  const name = sheetNameOf(sheetName);
+  const lastColumn = columnName(Math.max(headers.length - 1, 0));
+  const filterRange = `'${name.replace(/'/g, "''")}'!$A$1:$${lastColumn}$${rows.length + 1}`;
+  return workbookFiles({
+    sheetName,
+    sheetXml: sheetXml(headers, rows),
+    styles: STYLES,
+    definedNames: `<definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">${filterRange}</definedName>`,
+  });
 }
 
 /* ------------------------------ ZIP (stored) ------------------------------ */
@@ -261,5 +281,11 @@ export function zipStored(files: [string, Uint8Array][], now = new Date()): Uint
 /** One-sheet workbook: bold, frozen, filterable header row and auto-sized columns. */
 export function toXlsx(sheetName: string, headers: string[], rows: CellValue[][]): Uint8Array {
   const encoder = new TextEncoder();
-  return zipStored(workbookFiles(sheetName, headers, rows).map(([name, xml]) => [name, encoder.encode(xml)]));
+  return zipStored(listWorkbookFiles(sheetName, headers, rows).map(([name, xml]) => [name, encoder.encode(xml)]));
+}
+
+/** Zips workbook parts (text) into an .xlsx file. */
+export function zipWorkbook(files: [string, string][]): Uint8Array {
+  const encoder = new TextEncoder();
+  return zipStored(files.map(([name, xml]) => [name, encoder.encode(xml)]));
 }

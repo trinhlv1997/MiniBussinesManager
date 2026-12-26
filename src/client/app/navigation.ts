@@ -12,6 +12,7 @@ import {
   Package,
   PackageOpen,
   Settings,
+  Tags,
   UserCog,
   UserRound,
   Users,
@@ -101,6 +102,13 @@ export const NAVIGATION: NavigationItem[] = [
     module: "packaging",
     icon: PackageOpen,
     description: "Thùng, hộp, tem… đóng gói sản phẩm: tồn kho bao bì, nhập / xuất dùng và định mức theo sản phẩm.",
+  },
+  {
+    path: "/bang-gia",
+    label: "Bảng giá & Chiết khấu",
+    module: "pricing",
+    icon: Tags,
+    description: "Giá niêm yết, đại lý, NPP; giá vốn, lợi nhuận, chiết khấu NPP theo giá trị đơn và tính báo giá.",
   },
   {
     path: "/kho",

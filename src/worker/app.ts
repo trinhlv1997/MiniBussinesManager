@@ -15,6 +15,7 @@ import { inventoryRoutes } from "./routes/inventory";
 import { leadRoutes } from "./routes/leads";
 import { notificationRoutes } from "./routes/notifications";
 import { packagingRoutes } from "./routes/packaging";
+import { pricingRoutes } from "./routes/pricing";
 import { strategyRoutes } from "./routes/strategy";
 import { taskRoutes, teamRoutes } from "./routes/tasks";
 import {
@@ -76,6 +77,7 @@ app.route("/leads", guarded("leads", leadRoutes));
 app.route("/products", catalogGuard(productRoutes));
 app.route("/product-categories", catalogGuard(categoryRoutes));
 app.route("/packaging", catalogGuard(packagingRoutes, "packaging"));
+app.route("/pricing", guarded("pricing", pricingRoutes));
 app.route("/inventory", guarded("inventory", inventoryRoutes));
 app.route("/dashboard", guarded("dashboard", dashboardRoutes));
 app.route("/me", personalRoutes);

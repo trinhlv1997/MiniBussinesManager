@@ -15,6 +15,7 @@ const EmployeesPage = lazy(() => import("@/pages/employees-page"));
 const CustomersPage = lazy(() => import("@/pages/customers-page"));
 const ProductsPage = lazy(() => import("@/pages/products-page"));
 const PackagingPage = lazy(() => import("@/pages/packaging-page"));
+const PricingPage = lazy(() => import("@/pages/pricing-page"));
 const CashbookPage = lazy(() => import("@/pages/cashbook-page"));
 const InventoryPage = lazy(() => import("@/pages/inventory-page"));
 const ReportsPage = lazy(() => import("@/pages/reports-page"));
@@ -76,6 +77,7 @@ export const router = createBrowserRouter([
       { path: "/khach-tiem-nang", element: <Guard module="leads"><LeadsPage /></Guard> },
       { path: "/san-pham", element: <Guard module="products"><ProductsPage /></Guard> },
       { path: "/bao-bi", element: <Guard module="packaging"><PackagingPage /></Guard> },
+      { path: "/bang-gia", element: <Guard module="pricing"><PricingPage /></Guard> },
       { path: "/kho", element: <Guard module="inventory"><InventoryPage /></Guard> },
       { path: "/bao-cao", element: <Guard module="reports"><ReportsPage /></Guard> },
       { path: "/thu-chi", element: <Guard module="cashbook"><CashbookPage /></Guard> },

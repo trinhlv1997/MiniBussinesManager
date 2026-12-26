@@ -1,0 +1,13 @@
+-- CHỈ DÙNG Ở MÁY LOCAL: tạo danh mục và 8 mẫu LED Bulb Trụ (LM-5 … LM-60) theo số liệu mẫu, vì DB local
+-- không có các sản phẩm này như production. Mẫu đã có (trùng SKU) thì bỏ qua. Không chạy với --remote.
+--   npx wrangler d1 execute DB --local --file scripts/seed-pricing-local.sql
+--   npx wrangler d1 execute DB --local --file scripts/seed-pricing.sql
+INSERT OR IGNORE INTO product_categories (code, name) VALUES ('BONG-TRU', 'Bóng LED Bulb Trụ');
+INSERT OR IGNORE INTO products (sku, name, category_id, unit, cost_price, sale_price, dealer_price, distributor_price, search_text) SELECT 'LM-5', 'LED Bulb Trụ 5W', id, 'Cái', 0, 25000, 13750, 11000, 'lm-5 led bulb tru 5w' FROM product_categories WHERE code = 'BONG-TRU';
+INSERT OR IGNORE INTO products (sku, name, category_id, unit, cost_price, sale_price, dealer_price, distributor_price, search_text) SELECT 'LM-10', 'LED Bulb Trụ 10W', id, 'Cái', 0, 30000, 16500, 13000, 'lm-10 led bulb tru 10w' FROM product_categories WHERE code = 'BONG-TRU';
+INSERT OR IGNORE INTO products (sku, name, category_id, unit, cost_price, sale_price, dealer_price, distributor_price, search_text) SELECT 'LM-15', 'LED Bulb Trụ 15W', id, 'Cái', 0, 37000, 20350, 15500, 'lm-15 led bulb tru 15w' FROM product_categories WHERE code = 'BONG-TRU';
+INSERT OR IGNORE INTO products (sku, name, category_id, unit, cost_price, sale_price, dealer_price, distributor_price, search_text) SELECT 'LM-20', 'LED Bulb Trụ 20W', id, 'Cái', 0, 45000, 24750, 18500, 'lm-20 led bulb tru 20w' FROM product_categories WHERE code = 'BONG-TRU';
+INSERT OR IGNORE INTO products (sku, name, category_id, unit, cost_price, sale_price, dealer_price, distributor_price, search_text) SELECT 'LM-30', 'LED Bulb Trụ 30W', id, 'Cái', 0, 60000, 33000, 25500, 'lm-30 led bulb tru 30w' FROM product_categories WHERE code = 'BONG-TRU';
+INSERT OR IGNORE INTO products (sku, name, category_id, unit, cost_price, sale_price, dealer_price, distributor_price, search_text) SELECT 'LM-40', 'LED Bulb Trụ 40W', id, 'Cái', 0, 80000, 44000, 32500, 'lm-40 led bulb tru 40w' FROM product_categories WHERE code = 'BONG-TRU';
+INSERT OR IGNORE INTO products (sku, name, category_id, unit, cost_price, sale_price, dealer_price, distributor_price, search_text) SELECT 'LM-50', 'LED Bulb Trụ 50W', id, 'Cái', 0, 95000, 52250, 38000, 'lm-50 led bulb tru 50w' FROM product_categories WHERE code = 'BONG-TRU';
+INSERT OR IGNORE INTO products (sku, name, category_id, unit, cost_price, sale_price, dealer_price, distributor_price, search_text) SELECT 'LM-60', 'LED Bulb Trụ 60W', id, 'Cái', 0, 110000, 60500, 44000, 'lm-60 led bulb tru 60w' FROM product_categories WHERE code = 'BONG-TRU';

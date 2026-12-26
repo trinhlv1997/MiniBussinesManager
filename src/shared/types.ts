@@ -667,3 +667,109 @@ export type PersonalDashboard = {
     totalQuantity: number;
   }[];
 };
+
+/* ---------- Bảng giá & Chiết khấu (shared/pricing-calc.ts) ---------- */
+
+export type PriceProfit = { price: number; profit: number; margin: number | null };
+
+/** Giá vốn và lợi nhuận của một mẫu: chỉ có trong phản hồi cho Quản trị / Quản lý. */
+export type PricingCosts = {
+  bulbCost: number;
+  boxCost: number;
+  /** Vỏ hộp × tỷ lệ vỏ hộp. */
+  boxShare: number;
+  cartonCost: number;
+  /** Vỏ thùng tính vào giá (0 khi tắt). */
+  cartonShare: number;
+  operatingCost: number;
+  shippingCost: number;
+  baseCost: number;
+  distributor: PriceProfit;
+  dealer: PriceProfit;
+  retail: PriceProfit;
+  breakEvenDiscount: number | null;
+};
+
+export type PricingProduct = {
+  productId: number;
+  sku: string;
+  name: string;
+  unit: string;
+  status: ProductStatus;
+  /** Giá niêm yết = giá khách lẻ. */
+  salePrice: number;
+  dealerPrice: number | null;
+  distributorPrice: number | null;
+  /** Giá NPP sau từng mức chiết khấu đang cài (giá bán, ai cũng xem được). */
+  tierPrices: { rate: number; price: number }[];
+  /** Không có với Nhân viên (server không gửi). */
+  costs?: PricingCosts;
+};
+
+export type PricingCandidate = { id: number; sku: string; name: string; salePrice: number; distributorPrice: number | null };
+
+export type PricingMatrix = {
+  rates: number[];
+  rows: {
+    productId: number;
+    sku: string;
+    name: string;
+    distributorPrice: number | null;
+    baseCost: number;
+    cells: { rate: number; price: number; profit: number; margin: number | null }[];
+    breakEvenDiscount: number | null;
+  }[];
+};
+
+export type QuoteLineResult = {
+  productId: number;
+  sku: string;
+  name: string;
+  unit: string;
+  quantity: number;
+  /** Giá trước chiết khấu theo loại khách. */
+  listPrice: number;
+  unitPrice: number;
+  amount: number;
+  /** Bán dưới giá gốc: Nhân viên chỉ thấy cờ này ("Cần quản lý duyệt"). */
+  needsApproval: boolean;
+  /** Chỉ Quản trị / Quản lý. */
+  baseCost?: number;
+  profit?: number;
+  margin?: number | null;
+};
+
+export type QuoteResponse = {
+  customerKind: import("./pricing-calc").CustomerKind;
+  lines: QuoteLineResult[];
+  subtotal: number;
+  /** Chiết khấu đã áp. */
+  discountRate: number;
+  /** "manual" = người lập báo giá nhập %; "auto" = mức tự động (NPP theo giá trị đơn, loại khác 0%). */
+  discountMode: "auto" | "manual";
+  /** Mức tự động mà đơn này đạt được (để so khi nhập tay). */
+  autoDiscountRate: number;
+  discountAmount: number;
+  total: number;
+  vatRate: number | null;
+  vatAmount: number;
+  grandTotal: number;
+  needsApproval: boolean;
+  nextTier: { minOrderValue: number; rate: number; remaining: number } | null;
+  /** Chỉ Quản trị / Quản lý. */
+  totalProfit?: number;
+  totalMargin?: number | null;
+};
+
+export type PriceChange = {
+  id: number;
+  scope: "product" | "settings" | "discount";
+  productId: number | null;
+  sku: string | null;
+  productName: string | null;
+  field: string;
+  oldValue: string | null;
+  newValue: string | null;
+  changedBy: string | null;
+  changedAt: string;
+};

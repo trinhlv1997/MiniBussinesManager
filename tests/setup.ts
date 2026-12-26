@@ -30,6 +30,12 @@ const DELETE_STATEMENTS = [
   "DELETE FROM cashbook_entries",
   // Giữ 10 danh mục mặc định do migration 0024 tạo (id 1-10), xoá danh mục test thêm vào.
   "DELETE FROM cashbook_categories WHERE id > 10",
+  "DELETE FROM price_changes",
+  "DELETE FROM product_costs",
+  // Thông số giá và mức chiết khấu về số liệu ban đầu của migration 0032.
+  "UPDATE pricing_settings SET operating_cost = 1746, shipping_cost = 1250, box_ratio = 0.6, include_carton = 1, dealer_ratio = 0.55",
+  "DELETE FROM pricing_discount_tiers",
+  "INSERT INTO pricing_discount_tiers (min_order_value, rate) VALUES (0, 0), (50000000, 0.05), (200000000, 0.1), (400000000, 0.12)",
   "DELETE FROM product_packaging",
   "DELETE FROM packaging_movements",
   "DELETE FROM packaging_items",

@@ -499,6 +499,84 @@ export const productPackaging = sqliteTable(
 );
 
 /** Danh mục thu / chi (Tiền điện, Tiền nước…). Loại thu / chi cố định sau khi tạo. */
+/**
+ * Bảng giá & Chiết khấu (shared/pricing-calc.ts). Chỉ lưu dữ liệu đầu vào; giá gốc, lợi nhuận, giá sau chiết khấu
+ * luôn tính lại. Giá niêm yết / NPP / đại lý vẫn nằm ở `products` để phiếu xuất kho dùng chung một nguồn.
+ */
+export const pricingSettings = sqliteTable(
+  "pricing_settings",
+  {
+    id: integer("id").primaryKey(),
+    operatingCost: integer("operating_cost").notNull(),
+    shippingCost: integer("shipping_cost").notNull(),
+    /** Tỷ lệ thập phân 0..1. */
+    boxRatio: real("box_ratio").notNull(),
+    includeCarton: integer("include_carton", { mode: "boolean" }).notNull(),
+    dealerRatio: real("dealer_ratio").notNull(),
+    updatedBy: userRef("updated_by"),
+    updatedAt: text("updated_at").notNull().default(nowUtc),
+  },
+  (t) => [
+    check("pricing_settings_single_row", sql`${t.id} = 1`),
+    check("pricing_settings_costs_check", sql`${t.operatingCost} >= 0 AND ${t.shippingCost} >= 0`),
+    check("pricing_settings_ratio_check", sql`${t.boxRatio} BETWEEN 0 AND 1 AND ${t.dealerRatio} BETWEEN 0 AND 1`),
+  ],
+);
+
+/** Chiết khấu NPP theo giá trị đơn (tiền hàng trước chiết khấu). */
+export const pricingDiscountTiers = sqliteTable(
+  "pricing_discount_tiers",
+  {
+    id: integer("id").primaryKey(),
+    minOrderValue: integer("min_order_value").notNull(),
+    rate: real("rate").notNull(),
+  },
+  (t) => [
+    uniqueIndex("pricing_discount_tiers_min_unique").on(t.minOrderValue),
+    check("pricing_discount_tiers_min_check", sql`${t.minOrderValue} >= 0`),
+    check("pricing_discount_tiers_rate_check", sql`${t.rate} >= 0 AND ${t.rate} < 1`),
+  ],
+);
+
+/** Chi phí đầu vào mỗi bóng; có dòng ở đây nghĩa là sản phẩm nằm trong Bảng giá. */
+export const productCosts = sqliteTable(
+  "product_costs",
+  {
+    productId: integer("product_id")
+      .primaryKey()
+      .references(() => products.id, { onDelete: "cascade" }),
+    bulbCost: integer("bulb_cost").notNull().default(0),
+    /** Giá vỏ hộp 100% (chưa nhân tỷ lệ vỏ hộp). */
+    boxCost: integer("box_cost").notNull().default(0),
+    /** Vỏ thùng chia cho mỗi bóng. */
+    cartonCost: integer("carton_cost").notNull().default(0),
+    ...authorship,
+    ...timestamps,
+  },
+  (t) => [check("product_costs_check", sql`${t.bulbCost} >= 0 AND ${t.boxCost} >= 0 AND ${t.cartonCost} >= 0`)],
+);
+
+/** Lịch sử sửa giá: ai sửa, lúc nào, trường nào, giá cũ → giá mới. Chỉ thêm, không sửa / xoá. */
+export const priceChanges = sqliteTable(
+  "price_changes",
+  {
+    id: integer("id").primaryKey(),
+    /** product | settings | discount */
+    scope: text("scope", { enum: ["product", "settings", "discount"] }).notNull(),
+    productId: integer("product_id").references(() => products.id, { onDelete: "set null" }),
+    field: text("field").notNull(),
+    oldValue: text("old_value"),
+    newValue: text("new_value"),
+    changedBy: userRef("changed_by"),
+    changedAt: text("changed_at").notNull().default(nowUtc),
+  },
+  (t) => [
+    index("price_changes_product_idx").on(t.productId, t.id),
+    index("price_changes_changed_idx").on(t.changedAt),
+    check("price_changes_scope_check", sql`${t.scope} IN ('product', 'settings', 'discount')`),
+  ],
+);
+
 export const cashbookCategories = sqliteTable(
   "cashbook_categories",
   {
