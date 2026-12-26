@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { canImportStock } from "@shared/permissions";
+import { canDeleteConfirmedExport, canImportStock } from "@shared/permissions";
 import { useSession } from "@/features/auth/use-auth";
 import { Eye, FileDown, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -117,6 +117,10 @@ export function DocumentDetailDialog({ id, onClose }: { id: number; onClose: () 
   const isDraft = data?.status === "draft" && !locked;
   const canReverse = data?.status === "confirmed" && data.type !== "reversal" && !data.reversedBy && !locked;
   const canInvoice = data ? canExportInvoice(data) : false;
+  // Phiếu xuất đã xác nhận, chưa đảo ngược: chỉ Quản trị được xoá (tồn kho được cộng lại; server cũng chặn).
+  const canDeleteConfirmed = Boolean(
+    data && me && data.type === "export" && data.status === "confirmed" && !data.reversedBy && canDeleteConfirmedExport(me.role),
+  );
 
   return (
     <>
@@ -126,7 +130,7 @@ export function DocumentDetailDialog({ id, onClose }: { id: number; onClose: () 
         onClose={onClose}
         title={data ? `Phiếu ${data.code}` : "Chi tiết phiếu kho"}
         footer={
-          data && (isDraft || canReverse || canInvoice) ? (
+          data && (isDraft || canReverse || canInvoice || canDeleteConfirmed) ? (
             <>
               {canInvoice && <InvoiceButtons document={data} />}
               {isDraft && (
@@ -141,6 +145,12 @@ export function DocumentDetailDialog({ id, onClose }: { id: number; onClose: () 
                     Xác nhận phiếu
                   </Button>
                 </>
+              )}
+              {canDeleteConfirmed && (
+                <Button variant="outline" className="text-destructive" onClick={() => setPanel("delete")}>
+                  <Trash2 aria-hidden />
+                  Xoá phiếu
+                </Button>
               )}
               {canReverse && panel !== "reverse" && (
                 <Button variant="outline" onClick={() => setPanel("reverse")}>Đảo ngược phiếu</Button>
@@ -256,8 +266,12 @@ export function DocumentDetailDialog({ id, onClose }: { id: number; onClose: () 
       {panel === "delete" && data && (
         <ConfirmDialog
           open
-          title={`Xoá phiếu nháp ${data.code}?`}
-          description="Phiếu bị xoá hẳn khỏi danh sách (vd khách từ chối nhận hàng). Phiếu nháp chưa trừ tồn kho nên không cần hoàn kho. Không thể khôi phục."
+          title={data.status === "draft" ? `Xoá phiếu nháp ${data.code}?` : `Xoá phiếu xuất đã xác nhận ${data.code}?`}
+          description={
+            data.status === "draft"
+              ? "Phiếu bị xoá hẳn khỏi danh sách (vd khách từ chối nhận hàng). Phiếu nháp chưa trừ tồn kho nên không cần hoàn kho. Không thể khôi phục."
+              : `Phiếu bị xoá hẳn và ${data.lines.length} sản phẩm (SL ${data.totalQuantity}) được cộng lại vào tồn kho; doanh thu của phiếu cũng không còn tính. Nhật ký vẫn ghi lại việc xoá. Không thể khôi phục.`
+          }
           confirmLabel="Xoá phiếu"
           successMessage={`Đã xoá phiếu ${data.code}`}
           onConfirm={() => remove.mutateAsync().then(onClose)}

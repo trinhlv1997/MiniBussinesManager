@@ -194,6 +194,16 @@ describe("inventory exports by employees", () => {
     // Admin không bị giới hạn.
     expect((await exportTo(admin, { customerId: ofB.id })).status).toBe(201);
   });
+
+  it("lets only admins delete a confirmed export", async () => {
+    const a = await employeeAccount("nv.a", "Nhân viên A");
+    const ofA = await createCustomer(admin, customer("Khách A", { careEmployeeId: a.employeeId }));
+    const sale = await data<{ id: number }>(await exportTo(a.cookie, { customerId: ofA.id }));
+    const denied = await as(a.cookie).send(`/api/inventory/transactions/${sale.id}`, "DELETE");
+    expect(denied.status).toBe(403);
+    expect((await as(admin).send(`/api/inventory/transactions/${sale.id}`, "DELETE")).status).toBe(200);
+    expect((await env.DB.prepare("SELECT quantity FROM inventory_balances WHERE product_id = 1").first<{ quantity: number }>())!.quantity).toBe(50);
+  });
 });
 
 describe("who did it and when", () => {

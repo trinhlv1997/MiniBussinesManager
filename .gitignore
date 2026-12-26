@@ -9,3 +9,5 @@ dist
 *.tsbuildinfo
 worker-configuration.d.ts
 .DS_Store
+
+.claude/settings.local.json

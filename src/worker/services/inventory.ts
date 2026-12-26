@@ -1,7 +1,7 @@
 import { type SQL, aliasedTable, and, count, eq, exists, gte, inArray, lte, sql } from "drizzle-orm";
 import { formatDate, vnToday } from "@shared/format";
 import { TRANSACTION_STATUS_LABELS, TRANSACTION_TYPE_LABELS, type CustomerTier, type TransactionType } from "@shared/labels";
-import { canSeeDistributorPrice, seesAllCustomers, seesTeamScope } from "@shared/permissions";
+import { canDeleteConfirmedExport, canSeeDistributorPrice, seesAllCustomers, seesTeamScope } from "@shared/permissions";
 import { type DiscountType, resolveDiscount } from "@shared/discount";
 import { priceForTier } from "@shared/pricing";
 import type { InventoryLine, InventoryTransaction, InventoryTransactionDetail } from "@shared/types";
@@ -457,21 +457,44 @@ export async function cancelTransaction(db: Db, actor: Actor, id: number) {
 }
 
 /**
- * Xoá hẳn phiếu nháp (vd khách từ chối nhận hàng trước khi xác nhận xuất kho). Phiếu nháp chưa đụng
- * tới tồn kho nên xoá không phải hoàn kho. Phiếu đã xác nhận thì DB chặn xoá (trg_tx_locked_delete):
- * muốn hoàn hàng thì dùng Đảo ngược phiếu. Nhật ký giữ lại thao tác xoá kèm mã phiếu.
+ * Xoá hẳn một phiếu kho, ghi lại vào nhật ký kèm mã phiếu:
+ * - Phiếu nháp (vd khách từ chối nhận trước khi xác nhận): chưa đụng tới tồn kho nên không phải hoàn kho.
+ * - Phiếu XUẤT đã xác nhận, chưa bị đảo ngược: chỉ Quản trị (canDeleteConfirmedExport). Xoá từng dòng thì trigger
+ *   trg_items_delete_restores_stock cộng lại tồn kho, rồi mới xoá phiếu (migration 0031).
+ * Phiếu nhập / điều chỉnh / đảo ngược đã xác nhận và phiếu đã hủy vẫn bị khoá; muốn hoàn hàng thì Đảo ngược phiếu.
  */
-export async function deleteDraft(db: Db, actor: Actor, id: number) {
-  const header = await findDraftHeader(db, id);
-  const results = await runBatch(db, [
-    db.delete(items).where(eq(items.transactionId, id)),
-    db
-      .delete(transactions)
-      .where(and(eq(transactions.id, id), eq(transactions.status, "draft")))
-      .returning({ id: transactions.id }),
-    auditQuery(db, actor.id, "inventory.delete", "inventory_transaction", String(id), { code: header.code }),
-  ]);
-  // A concurrent request may have confirmed it between the read and this write.
+export async function deleteTransaction(db: Db, actor: Actor, id: number) {
+  const document = await getTransaction(db, id);
+  const confirmedExport = document.status === "confirmed" && document.type === "export";
+  if (document.status !== "draft" && !confirmedExport) throw notDraft();
+  if (confirmedExport) {
+    if (!canDeleteConfirmedExport(actor.role)) {
+      throw new ApiError(403, "FORBIDDEN", "Chỉ Quản trị viên được xoá phiếu xuất đã xác nhận");
+    }
+    if (document.reversedBy) throw alreadyReversed();
+  }
+  let results: unknown[] = [];
+  try {
+    // Cả hai lệnh chỉ chạy khi phiếu vẫn ở trạng thái vừa đọc, để phiếu vừa bị người khác xác nhận
+    // không bị mất dòng (và hoàn kho) mà vẫn còn phiếu.
+    const unchanged = sql`(SELECT status FROM inventory_transactions WHERE id = ${id}) = ${document.status}`;
+    results = await runBatch(db, [
+      db.delete(items).where(and(eq(items.transactionId, id), unchanged)),
+      db
+        .delete(transactions)
+        .where(and(eq(transactions.id, id), eq(transactions.status, document.status)))
+        .returning({ id: transactions.id }),
+      auditQuery(db, actor.id, confirmedExport ? "inventory.delete_confirmed" : "inventory.delete", "inventory_transaction", String(id), {
+        code: document.code,
+        ...(confirmedExport
+          ? { recipient: document.recipientName, quantity: document.totalQuantity, grandTotal: document.grandTotal }
+          : {}),
+      }),
+    ]);
+  } catch (error) {
+    translateLedgerError(error);
+  }
+  // A concurrent request may have confirmed or reversed it between the read and this write.
   if ((results[1] as unknown[]).length === 0) throw notDraft();
 }
 

@@ -110,6 +110,12 @@ export const canSeeDistributorPrice = (role: Role) => DISTRIBUTOR_PRICE_ROLES.in
 export const canImportStock = (role: Role) => role !== "employee";
 
 /**
+ * Xoá phiếu xuất ĐÃ XÁC NHẬN (vd khách từ chối nhận hàng sau khi đã xuất): chỉ Quản trị. Tồn kho được cộng lại;
+ * phiếu đã bị đảo ngược thì không xoá được. Phiếu nháp thì ai được hủy cũng được xoá.
+ */
+export const canDeleteConfirmedExport = (role: Role) => role === "admin";
+
+/**
  * Khách tiềm năng: Quản trị và Quản lý thấy tất cả, giao người phụ trách (PIC) và xoá hồ sơ.
  * Nhân viên chỉ thấy khách mình phụ trách hoặc tự nhập; khách mới tự giao cho chính họ.
  * Chuyển khách NPP (VIP) thành khách hàng theo canAssignTier.

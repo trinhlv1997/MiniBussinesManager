@@ -489,12 +489,52 @@ describe("stock documents", () => {
     expect(JSON.parse(audit!.metadata)).toMatchObject({ code: draft.code });
     expect((await remove(draft.id)).status).toBe(404);
 
-    const confirmed = await create("export", PEN, 2);
-    expect((await remove(confirmed.id)).status).toBe(409);
     const cancelled = await create("export", PEN, 1, false);
     await post(`/api/inventory/transactions/${cancelled.id}/cancel`);
     expect((await remove(cancelled.id)).status).toBe(409);
-    expect(await stock()).toBe(8);
+    expect(await stock()).toBe(10);
+    await expectLedgerMatchesBalances();
+  });
+
+  it("lets an admin delete a confirmed export and puts its stock back", async () => {
+    await create("import", PEN, 10);
+    await create("import", BOOK, 10);
+    const remove = (id: number) => api(`/api/inventory/transactions/${id}`, { method: "DELETE", cookie });
+    const sale = await post("/api/inventory/export", {
+      transactionDate: today,
+      confirm: true,
+      customerId: CUSTOMER,
+      lines: [{ productId: PEN, quantity: 3 }, { productId: BOOK, quantity: 4 }],
+    });
+    expect(sale.status).toBe(201);
+    const confirmed = await dataOf<InventoryTransactionDetail>(sale);
+    expect([await stock(PEN), await stock(BOOK)]).toEqual([7, 6]);
+
+    expect((await remove(confirmed.id)).status).toBe(200);
+    expect([await stock(PEN), await stock(BOOK)]).toEqual([10, 10]);
+    expect((await api(`/api/inventory/transactions/${confirmed.id}`, { cookie })).status).toBe(404);
+    const audit = await env.DB.prepare("SELECT metadata FROM audit_logs WHERE action = 'inventory.delete_confirmed' AND entity_id = ?").bind(String(confirmed.id)).first<{ metadata: string }>();
+    expect(JSON.parse(audit!.metadata)).toMatchObject({ code: confirmed.code, quantity: 7 });
+    await expectLedgerMatchesBalances();
+
+    // Phiếu nhập đã xác nhận và phiếu xuất đã đảo ngược vẫn không xoá được.
+    const imported = await create("import", PEN, 1);
+    expect((await remove(imported.id)).status).toBe(409);
+    const reversed = await create("export", PEN, 2);
+    await post(`/api/inventory/transactions/${reversed.id}/reverse`, { reason: "Lập nhầm" });
+    expect((await remove(reversed.id)).status).toBe(409);
+    expect(await stock(PEN)).toBe(11);
+    await expectLedgerMatchesBalances();
+  });
+
+  it("keeps the database from deleting locked lines of other documents directly", async () => {
+    const imported = await create("import", PEN, 5);
+    await expect(env.DB.prepare("DELETE FROM inventory_transaction_items WHERE transaction_id = ?").bind(imported.id).run()).rejects.toThrow();
+    await expect(env.DB.prepare("DELETE FROM inventory_transactions WHERE id = ?").bind(imported.id).run()).rejects.toThrow();
+    // Phiếu xuất đã xác nhận: không xoá thẳng phiếu khi còn dòng (để tồn kho được hoàn lại từng dòng).
+    const exported = await create("export", PEN, 2);
+    await expect(env.DB.prepare("DELETE FROM inventory_transactions WHERE id = ?").bind(exported.id).run()).rejects.toThrow();
+    expect(await stock()).toBe(3);
     await expectLedgerMatchesBalances();
   });
 

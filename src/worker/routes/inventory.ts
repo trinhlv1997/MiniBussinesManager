@@ -17,7 +17,7 @@ import {
   cancelTransaction,
   confirmTransaction,
   createDocument,
-  deleteDraft,
+  deleteTransaction,
   getTransaction,
   listTransactions,
   reverseTransaction,
@@ -86,7 +86,7 @@ export const inventoryRoutes = new Hono<AppEnv>()
   .delete("/transactions/:id{[0-9]+}", async (c) => {
     const { db, actor } = context(c);
     await assertMayHandle(c, parseId(c));
-    await deleteDraft(db, actor, parseId(c));
+    await deleteTransaction(db, actor, parseId(c));
     return ok(c, null);
   })
   .post("/transactions/:id{[0-9]+}/reverse", async (c) => {

@@ -218,6 +218,13 @@
       "when": 1797604595565,
       "tag": "0030_inventory_discount",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1798253466183,
+      "tag": "0031_delete_confirmed_exports",
+      "breakpoints": true
     }
   ]
 }

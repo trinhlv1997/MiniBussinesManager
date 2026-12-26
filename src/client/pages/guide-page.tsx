@@ -420,7 +420,7 @@ const SECTIONS: Section[] = [
           head={["Trạng thái", "Ý nghĩa", "Làm được gì"]}
           rows={[
             [<B key="d">Nháp</B>, "Chưa ảnh hưởng tồn kho.", "Xem / in phiếu (khách hàng), Sửa lại, Xác nhận, Huỷ phiếu, hoặc Xoá phiếu (xoá hẳn, vd khách từ chối nhận)."],
-            [<B key="c">Đã xác nhận</B>, "Đã cộng / trừ tồn kho. Không sửa được nữa.", "Đảo ngược phiếu nếu lập sai hoặc khách trả lại hàng (không xoá được)."],
+            [<B key="c">Đã xác nhận</B>, "Đã cộng / trừ tồn kho. Không sửa được nữa.", "Đảo ngược phiếu nếu lập sai hoặc khách trả lại hàng. Riêng phiếu xuất, Quản trị viên được Xoá phiếu (tồn kho tự cộng lại, nhật ký vẫn ghi lại)."],
             [<B key="x">Đã huỷ</B>, "Phiếu nháp bị bỏ, không bao giờ ảnh hưởng tồn kho.", "Chỉ xem."],
           ]}
         />
