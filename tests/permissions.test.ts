@@ -6,7 +6,6 @@ import { readXlsx } from "./xlsx-reader";
 
 const PASSWORD = "mat-khau-nhan-vien-01";
 type Page<T> = { items: T[]; pagination: { total: number } };
-const fieldsOf = async (response: Response) => ((await response.json()) as { error: { fields?: Record<string, string> } }).error.fields ?? {};
 
 let admin = "";
 const as = (cookie: string) => ({
@@ -120,22 +119,15 @@ describe("customer visibility for employees", () => {
   });
 });
 
-describe("VIP customers: admin and manager only", () => {
-  const vipError = async (response: Response) => {
-    expect(response.status).toBe(403);
-    expect(await response.json()).toMatchObject({ error: { code: "FORBIDDEN", fields: { tier: expect.any(String) } } });
-  };
-
-  it("does not let an employee add a VIP customer or raise one to VIP", async () => {
+describe("VIP (NPP) customers: every role, like managers", () => {
+  it("lets an employee add a VIP customer and raise one to VIP", async () => {
     const a = await employeeAccount("nv.a", "Nhân viên A");
-    await vipError(await as(a.cookie).send("/api/customers", "POST", customer("Nhà phân phối mới", { tier: "vip" })));
-    expect(await visibleNames(a.cookie)).toEqual([]);
+    await createCustomer(a.cookie, customer("Nhà phân phối mới", { tier: "vip" }));
+    expect(await visibleNames(a.cookie)).toEqual(["Nhà phân phối mới"]);
 
     const dealer = await createCustomer(a.cookie, customer("Đại lý", { tier: "normal" }));
-    const retail = await createCustomer(a.cookie, customer("Khách lẻ", { tier: "basic" }));
-    await vipError(await as(a.cookie).send(`/api/customers/${dealer.id}`, "PUT", customer("Đại lý", { tier: "vip" })));
-    // Đổi giữa các hạng không phải VIP thì được.
-    expect((await as(a.cookie).send(`/api/customers/${retail.id}`, "PUT", customer("Khách lẻ", { tier: "normal" }))).status).toBe(200);
+    expect((await as(a.cookie).send(`/api/customers/${dealer.id}`, "PUT", customer("Đại lý", { tier: "vip" }))).status).toBe(200);
+    expect((await data<{ tier: string }>(await as(admin).get(`/api/customers/${dealer.id}`))).tier).toBe("vip");
   });
 
   it("lets a manager add VIP customers and change tiers to and from VIP", async () => {
@@ -154,14 +146,14 @@ describe("VIP customers: admin and manager only", () => {
     expect((await data<{ tier: string }>(await as(admin).get(`/api/customers/${vip.id}`))).tier).toBe("basic");
   });
 
-  it("lets an employee edit an assigned VIP customer but not change its tier", async () => {
+  it("lets an employee edit an assigned VIP customer and change its tier", async () => {
     const a = await employeeAccount("nv.a", "Nhân viên A");
     const vip = await createCustomer(admin, customer("NPP Hoàng Gia", { tier: "vip", careEmployeeId: a.employeeId }));
     const edited = await as(a.cookie).send(`/api/customers/${vip.id}`, "PUT", customer("NPP Hoàng Gia", { tier: "vip", phone: "0901234567" }));
     expect(edited.status).toBe(200);
     expect(await data(edited)).toMatchObject({ tier: "vip", phone: "0901234567" });
-    await vipError(await as(a.cookie).send(`/api/customers/${vip.id}`, "PUT", customer("NPP Hoàng Gia", { tier: "basic" })));
-    expect((await data<{ tier: string }>(await as(admin).get(`/api/customers/${vip.id}`))).tier).toBe("vip");
+    expect((await as(a.cookie).send(`/api/customers/${vip.id}`, "PUT", customer("NPP Hoàng Gia", { tier: "basic" }))).status).toBe(200);
+    expect((await data<{ tier: string }>(await as(admin).get(`/api/customers/${vip.id}`))).tier).toBe("basic");
   });
 
   it("lets admins add, raise and lower VIP customers", async () => {
@@ -422,18 +414,16 @@ describe("catalog: employees view only and never see cost prices", () => {
     expect(exported.status).toBe(201);
   });
 
-  it("hides the distributor price from employees but still prices VIP exports correctly", async () => {
+  it("shows the distributor price to employees and lets them export to VIP customers at that price", async () => {
     const staff = await employeeAccount("nv.sale", "Nhân viên Sale");
     const category = await data<{ id: number }>(await as(admin).send("/api/product-categories", "POST", { name: "Chiếu sáng" }));
     const item = await data<{ id: number }>(await as(admin).send("/api/products", "POST", product(category.id, { distributorPrice: 50000, dealerPrice: 58000 })));
 
-    // Giá phân phối bị ẩn với Nhân viên (null), giá đại lý / lẻ vẫn thấy; Quản trị thấy đủ.
+    // Nhân viên thấy giá phân phối như Quản lý / Quản trị.
     const asEmp = await data<{ distributorPrice: number | null; dealerPrice: number | null; salePrice: number }>(await as(staff.cookie).get(`/api/products/${item.id}`));
-    expect(asEmp).toMatchObject({ distributorPrice: null, dealerPrice: 58000, salePrice: 65000 });
-    expect((await data<Page<{ distributorPrice: number | null }>>(await as(staff.cookie).get("/api/products"))).items[0]!.distributorPrice).toBeNull();
-    expect((await data<{ distributorPrice: number }>(await as(admin).get(`/api/products/${item.id}`))).distributorPrice).toBe(50000);
-    expect((await readXlsx(await as(staff.cookie).get("/api/products/export"))).headers).not.toContain("Giá phân phối (VND)");
-    expect((await readXlsx(await as(admin).get("/api/products/export"))).headers).toContain("Giá phân phối (VND)");
+    expect(asEmp).toMatchObject({ distributorPrice: 50000, dealerPrice: 58000, salePrice: 65000 });
+    expect((await data<Page<{ distributorPrice: number | null }>>(await as(staff.cookie).get("/api/products"))).items[0]!.distributorPrice).toBe(50000);
+    expect((await readXlsx(await as(staff.cookie).get("/api/products/export"))).headers).toContain("Giá phân phối (VND)");
 
     // Có hàng để xuất.
     const vip = await createCustomer(admin, customer("NPP Miền Nam", { tier: "vip", careEmployeeId: staff.employeeId }));
@@ -441,20 +431,14 @@ describe("catalog: employees view only and never see cost prices", () => {
     await as(admin).send("/api/inventory/import", "POST", { transactionDate: vnToday(), lines: [{ productId: item.id, quantity: 10, unitPrice: 40000 }], confirm: true });
     const exportBody = (customerId: number, quantity: number, confirm: boolean) => ({ transactionDate: vnToday(), customerId, lines: [{ productId: item.id, quantity }], confirm });
 
-    // Nhân viên KHÔNG xuất kho được cho khách VIP (NPP) — chặn cả phiếu nháp lẫn xác nhận.
-    const denied = await as(staff.cookie).send("/api/inventory/export", "POST", exportBody(vip.id, 2, true));
-    expect(denied.status).toBe(422);
-    expect((await fieldsOf(denied)).customerId).toContain("NPP");
-    expect((await as(staff.cookie).send("/api/inventory/export", "POST", exportBody(vip.id, 2, false))).status).toBe(422);
-
-    // Nhân viên vẫn xuất cho khách Đại lý được (giá đại lý 58000).
+    // Nhân viên xuất cho khách Đại lý (giá đại lý 58000).
     const forDealer = await as(staff.cookie).send("/api/inventory/export", "POST", exportBody(dealer.id, 1, true));
     expect(forDealer.status).toBe(201);
 
-    // Quản trị xuất cho khách VIP vẫn được, giá phân phối thật 50000.
-    const byAdmin = await as(admin).send("/api/inventory/export", "POST", exportBody(vip.id, 2, true));
-    expect(byAdmin.status).toBe(201);
-    const docId = (await data<{ id: number }>(byAdmin)).id;
+    // Nhân viên xuất kho cho khách VIP (NPP) được, giá phân phối 50000.
+    const byStaff = await as(staff.cookie).send("/api/inventory/export", "POST", exportBody(vip.id, 2, true));
+    expect(byStaff.status).toBe(201);
+    const docId = (await data<{ id: number }>(byStaff)).id;
     const asAdmin = await data<{ lines: { unitPrice: number }[]; totalAmount: number }>(await as(admin).get(`/api/inventory/transactions/${docId}`));
     expect(asAdmin.lines[0]!.unitPrice).toBe(50000);
     expect(asAdmin.totalAmount).toBe(100000);

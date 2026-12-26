@@ -110,13 +110,14 @@ describe("leads: Thêm vào danh sách (convert to customer)", () => {
     expect((await as(staffA.cookie).send(`/api/leads/${row.id}/lost`, "POST", {})).status).toBe(422);
   });
 
-  it("lets only managers and admins convert NPP (VIP) leads", async () => {
-    const npp = await create(staffA.cookie, lead({ tier: "vip", phone: "0901111222" }));
-    expect((await as(staffA.cookie).send(`/api/leads/${npp.id}/convert`, "POST", { type: "business" })).status).toBe(403);
-    const done = await as(manager.cookie).send(`/api/leads/${npp.id}/convert`, "POST", { type: "business" });
-    expect(done.status).toBe(200);
-    const customerId = (await data<{ customerId: number }>(done)).customerId;
-    expect((await data<{ tier: string }>(await as(admin).get(`/api/customers/${customerId}`))).tier).toBe("vip");
+  it("lets employees and managers convert NPP (VIP) leads", async () => {
+    for (const [who, phone] of [[staffA.cookie, "0901111222"], [manager.cookie, "0901111333"]] as const) {
+      const npp = await create(staffA.cookie, lead({ tier: "vip", phone }));
+      const done = await as(who).send(`/api/leads/${npp.id}/convert`, "POST", { type: "business" });
+      expect(done.status).toBe(200);
+      const customerId = (await data<{ customerId: number }>(done)).customerId;
+      expect((await data<{ tier: string }>(await as(admin).get(`/api/customers/${customerId}`))).tier).toBe("vip");
+    }
   });
 
   it("marks leads lost with a reason, reopens them, and counts them by status", async () => {

@@ -371,7 +371,7 @@ describe("products and categories", () => {
     expect((await read<Item[]>(`/api/products/price-list?categoryId=${lighting}`)).map((item) => item.name)).toEqual(["Bóng đèn"]);
     expect((await read<Item[]>("/api/products/price-list?search=thuoc")).map((item) => item.name)).toEqual(["Thước kẻ"]);
 
-    // Nhân viên không được xem giá NPP.
+    // Nhân viên cũng xem được giá NPP như Quản lý.
     const staff = await created("/api/employees", employee);
     await created("/api/users", { username: "nv.gia", displayName: "NV", password: "mat-khau-nhan-vien", role: "employee", employeeId: staff.id });
     const login = await api("/api/auth/login", { body: { username: "nv.gia", password: "mat-khau-nhan-vien" } });
@@ -379,8 +379,7 @@ describe("products and categories", () => {
     const response = await api("/api/products/price-list", { cookie: staffCookie });
     expect(response.status).toBe(200);
     const seen = ((await response.json()) as { data: Item[] }).data;
-    expect(seen.every((item) => item.distributorPrice === null)).toBe(true);
-    expect(seen[1]).toMatchObject({ retailPrice: 5000, dealerPrice: 4500 });
+    expect(seen[1]).toMatchObject({ retailPrice: 5000, dealerPrice: 4500, distributorPrice: 4000 });
   });
 
   it("stores distributor and dealer prices, blank meaning the retail price", async () => {

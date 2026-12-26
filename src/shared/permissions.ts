@@ -77,8 +77,11 @@ export const seesTeamScope = (role: Role) => role === "manager";
 /** Thêm / sửa / xoá hồ sơ nhân viên và xem lương cơ bản: chỉ Quản trị. */
 export const canEditEmployees = (role: Role) => role === "admin";
 
-/** Hạng khách hàng chỉ Quản trị và Quản lý được đặt (thêm mới hoặc đổi sang / đổi khỏi hạng này). */
-export const RESTRICTED_TIERS: readonly string[] = ["vip"];
+/**
+ * Hạng khách hàng chỉ Quản trị và Quản lý được đặt (thêm mới hoặc đổi sang / đổi khỏi hạng này).
+ * Hiện để trống: Nhân viên cũng được thêm / đổi khách NPP (VIP) như Quản lý.
+ */
+export const RESTRICTED_TIERS: readonly string[] = [];
 
 /** Vai trò có được đặt / thay đổi hạng `tier` cho khách hàng không. */
 export const canAssignTier = (role: Role, tier: string) => role === "admin" || role === "manager" || !RESTRICTED_TIERS.includes(tier);
@@ -93,11 +96,12 @@ export const canManageCatalog = (role: Role) => role !== "employee";
 export const canSeeCostPrice = (role: Role) => role !== "employee";
 
 /**
- * Giá phân phối (giá NPP, hạng VIP) chỉ Quản trị và Quản lý được xem: Nhân viên không bán cho nhà
- * phân phối nên không cần, và server bỏ giá này khỏi sản phẩm trả về. Giao diện ẩn theo vai trò
- * (không theo null, vì distributorPrice = null vốn nghĩa là "bằng giá lẻ").
+ * Vai trò được xem giá phân phối (giá NPP, hạng VIP) và xuất kho cho khách NPP. Hiện mọi vai trò đều được,
+ * kể cả Nhân viên (giống Quản lý). Bỏ một vai trò khỏi danh sách thì server bỏ giá này khỏi sản phẩm trả về
+ * và giao diện ẩn theo vai trò (không theo null, vì distributorPrice = null vốn nghĩa là "bằng giá lẻ").
  */
-export const canSeeDistributorPrice = (role: Role) => role !== "employee";
+const DISTRIBUTOR_PRICE_ROLES: readonly Role[] = ["admin", "manager", "employee"];
+export const canSeeDistributorPrice = (role: Role) => DISTRIBUTOR_PRICE_ROLES.includes(role);
 
 /**
  * Phiếu nhập kho (tạo, sửa nháp, xác nhận, hủy, đảo ngược): chỉ Quản trị và Quản lý, vì đơn giá phiếu nhập
@@ -108,7 +112,7 @@ export const canImportStock = (role: Role) => role !== "employee";
 /**
  * Khách tiềm năng: Quản trị và Quản lý thấy tất cả, giao người phụ trách (PIC) và xoá hồ sơ.
  * Nhân viên chỉ thấy khách mình phụ trách hoặc tự nhập; khách mới tự giao cho chính họ.
- * Chuyển khách NPP (VIP) thành khách hàng vẫn theo canAssignTier.
+ * Chuyển khách NPP (VIP) thành khách hàng theo canAssignTier.
  */
 export const managesAllLeads = (role: Role) => role !== "employee";
 

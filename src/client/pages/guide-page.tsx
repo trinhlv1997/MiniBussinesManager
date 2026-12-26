@@ -123,7 +123,7 @@ const SECTIONS: Section[] = [
             ],
             [
               <B key="e">Nhân viên</B>,
-              "Công việc được giao cho mình (Bắt đầu làm, Hoàn thành / Gửi duyệt, gửi yêu cầu hủy), Khách hàng, Sản phẩm và Bao bì (chỉ xem, không thấy giá nhập / đơn giá bao bì), Quản lý kho (Xuất kho, Điều chỉnh; không Nhập kho). Chỉ thấy khách hàng mình được phân công chăm sóc hoặc do mình tạo; không đặt được hạng VIP.",
+              "Công việc được giao cho mình (Bắt đầu làm, Hoàn thành / Gửi duyệt, gửi yêu cầu hủy), Khách hàng, Sản phẩm và Bao bì (chỉ xem, không thấy giá nhập / đơn giá bao bì), Quản lý kho (Xuất kho, Điều chỉnh; không Nhập kho). Chỉ thấy khách hàng mình được phân công chăm sóc hoặc do mình tạo. Làm việc với khách NPP (VIP) như Quản lý: thêm / đổi hạng VIP, thấy giá NPP, xuất kho cho khách NPP.",
             ],
           ]}
         />
@@ -275,7 +275,6 @@ const SECTIONS: Section[] = [
           <li>Lọc danh sách theo nhân viên chăm sóc, hoặc sắp xếp cột Hạng để đưa nhà phân phối lên đầu.</li>
           <li>Nhân viên tạo khách mới thì khách tự được giao cho chính họ; chỉ quản trị viên phân công lại được.</li>
         </Bullets>
-        <Note>Chỉ Quản lý và Quản trị viên được thêm khách VIP, nâng khách lên VIP hoặc đổi hạng của khách VIP.</Note>
       </>
     ),
   },
@@ -300,7 +299,6 @@ const SECTIONS: Section[] = [
           <li>Mở khách → <B>Thêm vào danh sách</B> (hoặc nút "Thêm vào DS" trên dòng), chọn Cá nhân / Doanh nghiệp.</li>
           <li>Hệ thống tạo khách hàng mới ở mục <B>Khách hàng</B>: giữ hạng (giá bán theo NPP / Đại lý / Khách lẻ), nhân viên chăm sóc = PIC, chuyển ghi chú sang. Hồ sơ tiềm năng chuyển "Đã thành khách" và giữ lại làm lịch sử.</li>
         </Steps>
-        <Note>Khách loại NPP chỉ Quản lý hoặc Quản trị viên được thêm vào danh sách.</Note>
         <H3>Khi không chốt được</H3>
         <p>Bấm <B>Không thành công</B> và ghi lý do (chê giá, đã mua bên khác…). Có thể <B>Mở lại</B> để chăm sóc tiếp. Thẻ phía trên cho biết số khách chưa liên hệ, đang chăm sóc, đã thành khách, không thành công và <B>tỷ lệ chuyển đổi</B>.</p>
         <H3>Màu trên danh sách và khách Cần xử lý</H3>
@@ -337,7 +335,7 @@ const SECTIONS: Section[] = [
           <li>Chọn kiểu bảng giá: <B>Đầy đủ</B> (Giá NPP, Giá đại lý, Giá niêm yết, ghi "Lưu hành nội bộ"), <B>NPP</B> (Giá NPP và Giá niêm yết), <B>Đại lý</B> (Giá đại lý và Giá niêm yết) hoặc <B>Giá niêm yết</B>.</li>
           <li>Xem trước ngay trên màn hình, bấm <B>In</B> hoặc <B>Tải PDF</B> để gửi khách.</li>
         </Steps>
-        <Note>Bảng giá chỉ gồm sản phẩm <B>đang kinh doanh</B>, nhóm theo danh mục. Giá đại lý / NPP để trống được in bằng giá niêm yết (giá khách lẻ). Tài khoản Nhân viên không xem được giá NPP nên chỉ in được bảng Đại lý và Giá niêm yết.</Note>
+        <Note>Bảng giá chỉ gồm sản phẩm <B>đang kinh doanh</B>, nhóm theo danh mục. Giá đại lý / NPP để trống được in bằng giá niêm yết (giá khách lẻ).</Note>
         <p>Xoá sản phẩm là xoá hẳn, không khôi phục được. Sản phẩm đã có giao dịch kho thì không xoá được: đổi trạng thái sang <B>Ngừng kinh doanh</B> để giữ lại lịch sử.</p>
       </>
     ),
