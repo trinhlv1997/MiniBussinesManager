@@ -364,6 +364,7 @@ export async function createDocument(db: Db, actor: Actor, type: DocumentType, i
 async function findDraftHeader(db: Db, id: number) {
   const [row] = await db
     .select({
+      code: transactions.code,
       type: transactions.type,
       status: transactions.status,
       customerId: transactions.customerId,
@@ -453,6 +454,25 @@ export async function cancelTransaction(db: Db, actor: Actor, id: number) {
     auditQuery(db, actor.id, "inventory.cancel", "inventory_transaction", String(id)),
   ]);
   return getTransaction(db, id);
+}
+
+/**
+ * Xoá hẳn phiếu nháp (vd khách từ chối nhận hàng trước khi xác nhận xuất kho). Phiếu nháp chưa đụng
+ * tới tồn kho nên xoá không phải hoàn kho. Phiếu đã xác nhận thì DB chặn xoá (trg_tx_locked_delete):
+ * muốn hoàn hàng thì dùng Đảo ngược phiếu. Nhật ký giữ lại thao tác xoá kèm mã phiếu.
+ */
+export async function deleteDraft(db: Db, actor: Actor, id: number) {
+  const header = await findDraftHeader(db, id);
+  const results = await runBatch(db, [
+    db.delete(items).where(eq(items.transactionId, id)),
+    db
+      .delete(transactions)
+      .where(and(eq(transactions.id, id), eq(transactions.status, "draft")))
+      .returning({ id: transactions.id }),
+    auditQuery(db, actor.id, "inventory.delete", "inventory_transaction", String(id), { code: header.code }),
+  ]);
+  // A concurrent request may have confirmed it between the read and this write.
+  if ((results[1] as unknown[]).length === 0) throw notDraft();
 }
 
 export async function reverseTransaction(db: Db, actor: Actor, id: number, reason: string) {

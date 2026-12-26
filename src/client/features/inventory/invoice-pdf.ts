@@ -7,13 +7,14 @@ import { apiRequest } from "@/lib/api";
 import { loadPdfMake, logoForPdf } from "@/lib/pdf";
 
 /**
- * Phiếu xuất kho bán hàng chỉ dành cho phiếu xuất đã xác nhận, giao cho khách hàng và chưa bị đảo ngược —
- * đúng những phiếu được tính là doanh thu. Xuất cho nhân viên là cấp phát nội bộ, không phải bán hàng.
+ * Phiếu xuất kho bán hàng dành cho phiếu xuất giao cho khách hàng: phiếu đã xác nhận và chưa bị đảo ngược
+ * (đúng những phiếu được tính là doanh thu), hoặc phiếu nháp để xem / in trước khi giao (in kèm chữ "BẢN NHÁP").
+ * Xuất cho nhân viên là cấp phát nội bộ, không phải bán hàng.
  */
 export function canExportInvoice(document: InventoryTransactionDetail): boolean {
   return (
     document.type === "export" &&
-    document.status === "confirmed" &&
+    (document.status === "confirmed" || document.status === "draft") &&
     document.customerId !== null &&
     document.reversedBy === null
   );
@@ -173,6 +174,8 @@ export function buildInvoiceDefinition({ document, company, customer, logo }: In
       subject: `Phiếu xuất kho bán hàng cho ${customerName}`,
     },
     defaultStyle: { font: "Roboto", fontSize: 9.5, color: INK, lineHeight: 1.1 },
+    // Phiếu nháp chưa trừ kho: in chữ chìm để không nhầm với phiếu đã xác nhận.
+    ...(document.status === "draft" ? { watermark: { text: "BẢN NHÁP", color: "#888888", opacity: 0.18, bold: true } } : {}),
     footer: (currentPage, pageCount) =>
       pageCount > 1 ? { text: `Trang ${currentPage}/${pageCount}`, alignment: "right", fontSize: 8, margin: [36, 12, 36, 0] } : null,
     content: [
@@ -259,7 +262,7 @@ export function buildInvoiceDefinition({ document, company, customer, logo }: In
 
 
 async function createInvoicePdf(document: InventoryTransactionDetail, company: CompanySettings) {
-  if (!canExportInvoice(document)) throw new Error("Chỉ in phiếu cho phiếu xuất đã xác nhận giao cho khách hàng.");
+  if (!canExportInvoice(document)) throw new Error("Chỉ in phiếu cho phiếu xuất (nháp hoặc đã xác nhận) giao cho khách hàng.");
   const [customer, logo, pdfMake] = await Promise.all([
     apiRequest<CustomerDetail>(`/customers/${document.customerId}`).catch(() => null),
     logoForPdf(company.logo),

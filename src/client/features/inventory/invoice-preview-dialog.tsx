@@ -23,7 +23,8 @@ export function InvoicePreviewDialog({
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const pdf = useQuery({
-    queryKey: ["invoice-preview", document.id, document.confirmedAt, company],
+    // Cả phiếu trong khoá: phiếu nháp sửa xong mở lại thì tạo bản xem trước mới.
+    queryKey: ["invoice-preview", document, company],
     queryFn: async () => URL.createObjectURL(await invoicePdfBlob(document, company)),
     gcTime: 0,
     staleTime: Infinity,
@@ -52,7 +53,11 @@ export function InvoicePreviewDialog({
       size="xl"
       onClose={onClose}
       title={`Xem trước phiếu ${document.code}`}
-      description="Bản xem trước giống hệt file PDF khi tải về."
+      description={
+        document.status === "draft"
+          ? "Phiếu nháp, chưa trừ tồn kho: bản in có chữ chìm \"BẢN NHÁP\"."
+          : "Bản xem trước giống hệt file PDF khi tải về."
+      }
       footer={
         <>
           <Button variant="outline" asChild disabled={!url}>

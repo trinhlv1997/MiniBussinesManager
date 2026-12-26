@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { canImportStock } from "@shared/permissions";
 import { useSession } from "@/features/auth/use-auth";
-import { Eye, FileDown } from "lucide-react";
+import { Eye, FileDown, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
@@ -85,11 +85,15 @@ export function DocumentDetailDialog({ id, onClose }: { id: number; onClose: () 
   const { data: me } = useSession();
   const byWhom = (userId: number | null, at: string | null) =>
     at ? [nameOf(userId), formatDateTime(at)].filter(Boolean).join(" · ") : null;
-  const [panel, setPanel] = useState<"edit" | "cancel" | "reverse" | null>(null);
+  const [panel, setPanel] = useState<"edit" | "cancel" | "delete" | "reverse" | null>(null);
 
   const act = useMutation({
     mutationFn: ({ action, body }: { action: string; body?: unknown }) =>
       apiRequest(`${BASE}/${id}/${action}`, { method: "POST", body }),
+    onSuccess: () => refreshAfterChange(client, "inventory", "products"),
+  });
+  const remove = useMutation({
+    mutationFn: () => apiRequest(`${BASE}/${id}`, { method: "DELETE" }),
     onSuccess: () => refreshAfterChange(client, "inventory", "products"),
   });
   const run = (action: string, message: string, body?: unknown) =>
@@ -127,6 +131,10 @@ export function DocumentDetailDialog({ id, onClose }: { id: number; onClose: () 
               {canInvoice && <InvoiceButtons document={data} />}
               {isDraft && (
                 <>
+                  <Button variant="outline" className="text-destructive" onClick={() => setPanel("delete")}>
+                    <Trash2 aria-hidden />
+                    Xoá phiếu
+                  </Button>
                   <Button variant="outline" onClick={() => setPanel("cancel")}>Hủy phiếu</Button>
                   <Button variant="secondary" onClick={() => setPanel("edit")}>Chỉnh sửa</Button>
                   <Button disabled={act.isPending} onClick={() => run("confirm", "Đã xác nhận phiếu và cập nhật tồn kho")}>
@@ -242,6 +250,17 @@ export function DocumentDetailDialog({ id, onClose }: { id: number; onClose: () 
           confirmLabel="Hủy phiếu"
           successMessage="Đã hủy phiếu"
           onConfirm={() => act.mutateAsync({ action: "cancel" })}
+          onClose={() => setPanel(null)}
+        />
+      )}
+      {panel === "delete" && data && (
+        <ConfirmDialog
+          open
+          title={`Xoá phiếu nháp ${data.code}?`}
+          description="Phiếu bị xoá hẳn khỏi danh sách (vd khách từ chối nhận hàng). Phiếu nháp chưa trừ tồn kho nên không cần hoàn kho. Không thể khôi phục."
+          confirmLabel="Xoá phiếu"
+          successMessage={`Đã xoá phiếu ${data.code}`}
+          onConfirm={() => remove.mutateAsync().then(onClose)}
           onClose={() => setPanel(null)}
         />
       )}

@@ -392,8 +392,8 @@ const SECTIONS: Section[] = [
           <li><B>Chiết khấu (không bắt buộc):</B> chỉ dùng cho khách đặc biệt, áp cho <B>cả hoá đơn</B>. Ở cuối phiếu chọn <B>%</B> (ví dụ 5 hoặc 2,5) hoặc <B>đ</B> (số tiền), để trống nếu không chiết khấu. Chiết khấu trừ vào tiền hàng <B>trước khi tính VAT</B>; chiết khấu theo % tự tính lại khi sửa số lượng hay đơn giá. Phiếu, file PDF và báo cáo doanh thu đều tính theo số tiền sau chiết khấu. Xuất cho nhân viên không có chiết khấu.</li>
           <li><B>Thuế VAT:</B> tick <B>Tính thuế VAT</B> ở cuối phiếu (nhập kho và xuất kho). Đơn giá là giá chưa thuế, VAT cộng thêm: phiếu hiện Tiền hàng, Tiền VAT và Tổng thanh toán. Thuế suất và việc tick sẵn cho phiếu mới chỉnh ở <B>Cài đặt → Thuế VAT</B>; phiếu đã lập giữ nguyên thuế suất lúc lập. Doanh thu và lợi nhuận gộp tính <B>gồm VAT</B> (tổng thanh toán), quyết toán thuế làm riêng; Tổng quan hiện kèm phần VAT đầu ra và đầu vào để đối chiếu.</li>
           <li><B>Lưu và xác nhận</B> để trừ tồn kho. Không đủ hàng thì hệ thống báo lỗi và không trừ gì cả.</li>
+          <li>Chưa chắc khách nhận hàng thì bấm <B>Lưu nháp</B>: mở phiếu nháp → <B>Xem trước phiếu</B> / <B>In phiếu xuất kho (PDF)</B> để in mang đi giao (bản in có chữ chìm "BẢN NHÁP"). Khách nhận thì bấm <B>Xác nhận phiếu</B>; khách từ chối nhận thì bấm <B>Xoá phiếu</B>.</li>
         </Steps>
-        <Note>Tài khoản <B>Nhân viên</B> không xuất kho được cho khách <B>NPP (VIP)</B>: khách loại này không hiện trong ô chọn người nhận.</Note>
         <H3>Điều chỉnh (kiểm kê, hàng hỏng, thất lạc)</H3>
         <Steps>
           <li>Bấm <B>Điều chỉnh</B>, nhập <B>Lý do điều chỉnh</B> (bắt buộc).</li>
@@ -403,8 +403,8 @@ const SECTIONS: Section[] = [
         <SimpleTable
           head={["Trạng thái", "Ý nghĩa", "Làm được gì"]}
           rows={[
-            [<B key="d">Nháp</B>, "Chưa ảnh hưởng tồn kho.", "Sửa lại, Xác nhận, hoặc Huỷ phiếu."],
-            [<B key="c">Đã xác nhận</B>, "Đã cộng / trừ tồn kho. Không sửa được nữa.", "Đảo ngược phiếu nếu lập sai."],
+            [<B key="d">Nháp</B>, "Chưa ảnh hưởng tồn kho.", "Xem / in phiếu (khách hàng), Sửa lại, Xác nhận, Huỷ phiếu, hoặc Xoá phiếu (xoá hẳn, vd khách từ chối nhận)."],
+            [<B key="c">Đã xác nhận</B>, "Đã cộng / trừ tồn kho. Không sửa được nữa.", "Đảo ngược phiếu nếu lập sai hoặc khách trả lại hàng (không xoá được)."],
             [<B key="x">Đã huỷ</B>, "Phiếu nháp bị bỏ, không bao giờ ảnh hưởng tồn kho.", "Chỉ xem."],
           ]}
         />

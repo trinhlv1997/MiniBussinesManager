@@ -17,6 +17,7 @@ import {
   cancelTransaction,
   confirmTransaction,
   createDocument,
+  deleteDraft,
   getTransaction,
   listTransactions,
   reverseTransaction,
@@ -44,7 +45,7 @@ async function importInput(c: Context<AppEnv>) {
   return toDocument.import(await parseJson(c, importSchema));
 }
 
-/** Xác nhận / hủy / đảo ngược: nếu là phiếu nhập thì cũng chỉ vai trò được nhập kho. */
+/** Xác nhận / hủy / xoá nháp / đảo ngược: nếu là phiếu nhập thì cũng chỉ vai trò được nhập kho. */
 async function assertMayHandle(c: Context<AppEnv>, id: number) {
   if (canImportStock(c.get("admin").role)) return;
   const document = await getTransaction(createDb(c.env.DB), id);
@@ -81,6 +82,12 @@ export const inventoryRoutes = new Hono<AppEnv>()
     const { db, actor } = context(c);
     await assertMayHandle(c, parseId(c));
     return sendDocument(c, cancelTransaction(db, actor, parseId(c)));
+  })
+  .delete("/transactions/:id{[0-9]+}", async (c) => {
+    const { db, actor } = context(c);
+    await assertMayHandle(c, parseId(c));
+    await deleteDraft(db, actor, parseId(c));
+    return ok(c, null);
   })
   .post("/transactions/:id{[0-9]+}/reverse", async (c) => {
     await assertMayHandle(c, parseId(c));

@@ -476,6 +476,28 @@ describe("stock documents", () => {
     expect(await stock()).toBe(5);
   });
 
+  it("deletes a draft export (customer refused it) but never a confirmed or cancelled document", async () => {
+    await create("import", PEN, 10);
+    const remove = (id: number) => api(`/api/inventory/transactions/${id}`, { method: "DELETE", cookie });
+
+    const draft = await create("export", PEN, 3, false);
+    expect((await remove(draft.id)).status).toBe(200);
+    expect((await api(`/api/inventory/transactions/${draft.id}`, { cookie })).status).toBe(404);
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM inventory_transaction_items WHERE transaction_id = ?").bind(draft.id).first("n")).toBe(0);
+    expect(await stock()).toBe(10);
+    const audit = await env.DB.prepare("SELECT metadata FROM audit_logs WHERE action = 'inventory.delete' AND entity_id = ?").bind(String(draft.id)).first<{ metadata: string }>();
+    expect(JSON.parse(audit!.metadata)).toMatchObject({ code: draft.code });
+    expect((await remove(draft.id)).status).toBe(404);
+
+    const confirmed = await create("export", PEN, 2);
+    expect((await remove(confirmed.id)).status).toBe(409);
+    const cancelled = await create("export", PEN, 1, false);
+    await post(`/api/inventory/transactions/${cancelled.id}/cancel`);
+    expect((await remove(cancelled.id)).status).toBe(409);
+    expect(await stock()).toBe(8);
+    await expectLedgerMatchesBalances();
+  });
+
   it("reverses a confirmed document exactly once", async () => {
     const imported = await create("import", PEN, 5);
     const body = { reason: "Nhập nhầm" };
