@@ -65,10 +65,12 @@ export const priceExportQuery = z.object({
   discountRate: z.preprocess(blankToUndefined, z.coerce.number("Chiết khấu không hợp lệ").pipe(rate(0.99, "Chiết khấu")).default(0)),
   customerName: queryText,
   search: queryText,
+  categoryId: queryId,
 });
 export type PriceExportQuery = z.infer<typeof priceExportQuery>;
 
-export const pricingListQuery = z.object({ search: queryText, status: queryEnum(PRODUCT_STATUSES) });
+export const pricingListQuery = z.object({ search: queryText, status: queryEnum(PRODUCT_STATUSES), categoryId: queryId });
+export const pricingMatrixQuery = z.object({ categoryId: queryId });
 export const priceHistoryQuery = z.object({ ...pageQuery, productId: queryId });
 
 export type PricingProductInput = z.infer<typeof pricingProductSchema>;

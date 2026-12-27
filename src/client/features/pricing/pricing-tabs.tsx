@@ -20,6 +20,7 @@ import { useListParams } from "@/hooks/use-list-params";
 import { ApiClientError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { PriceListDialog } from "@/features/products/price-list-dialog";
+import { categoryOptions, useCategories } from "@/features/products/product-dialogs";
 import { ExportPriceSheetDialog } from "./export-price-sheet-dialog";
 import { ProductPricingDialog } from "./product-pricing-dialog";
 import { useDiscountTiers, usePriceHistory, usePricingMatrix, usePricingMutation, usePricingProducts, usePricingSettings } from "./use-pricing";
@@ -54,14 +55,33 @@ const categoryColumn: Column<{ categoryName: string }> = {
 
 function usePricingList() {
   const params = useListParams();
-  const filters = { search: params.get("search") || undefined, status: params.get("status") || undefined };
+  const filters = {
+    search: params.get("search") || undefined,
+    status: params.get("status") || undefined,
+    categoryId: params.get("category") || undefined,
+  };
   return { params, filters, list: usePricingProducts(filters) };
+}
+
+/** Lọc theo danh mục (tham số URL "category"), dùng chung cho Bảng giá, Giá vốn và ma trận Chiết khấu. */
+function CategoryFilter({ params }: { params: ReturnType<typeof useListParams> }) {
+  const categories = useCategories();
+  return (
+    <FilterSelect
+      label="Lọc theo danh mục"
+      allLabel="Tất cả danh mục"
+      value={params.get("category")}
+      options={categoryOptions(categories.data)}
+      onChange={(category) => params.update({ category })}
+    />
+  );
 }
 
 function PricingToolbar({ params, actions }: { params: ReturnType<typeof useListParams>; actions?: ReactNode }) {
   return (
     <Toolbar>
       <SearchInput placeholder="Tìm tên mẫu, mã SKU" value={params.get("search")} onChange={(search) => params.update({ search })} />
+      <CategoryFilter params={params} />
       <FilterSelect
         label="Lọc theo trạng thái"
         allLabel="Mọi trạng thái"
@@ -208,8 +228,16 @@ export function PriceListTab({ manages }: { manages: boolean }) {
         emptyTitle="Chưa có mẫu trong bảng giá"
         emptyDescription={manages ? "Bấm Thêm mẫu để đưa sản phẩm có sẵn vào bảng giá." : "Không có mẫu nào phù hợp."}
       />
-      {printing && <PriceListDialog source="pricing" search={params.get("search") || ""} onClose={() => setPrinting(false)} />}
-      {exporting && <ExportPriceSheetDialog search={params.get("search") || undefined} onClose={() => setExporting(false)} />}
+      {printing && (
+        <PriceListDialog source="pricing" search={params.get("search") || ""} categoryId={params.get("category") || ""} onClose={() => setPrinting(false)} />
+      )}
+      {exporting && (
+        <ExportPriceSheetDialog
+          search={params.get("search") || undefined}
+          categoryId={params.get("category") || undefined}
+          onClose={() => setExporting(false)}
+        />
+      )}
       {editing && <ProductPricingDialog product={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
       {toggling && (
         <ConfirmDialog
@@ -282,8 +310,9 @@ export function CostTab() {
 type TierDraft = { minOrderValue: number | undefined; percent: number | undefined };
 
 export function DiscountTab() {
+  const params = useListParams();
   const tiers = useDiscountTiers();
-  const matrix = usePricingMatrix();
+  const matrix = usePricingMatrix(params.get("category") || undefined);
   return (
     <div className="space-y-6">
       {tiers.error ? <ErrorState description={tiers.error.message} onRetry={() => tiers.refetch()} /> : tiers.data ? <TierEditor tiers={tiers.data} /> : <Skeleton className="h-48 w-full" />}
@@ -292,7 +321,8 @@ export function DiscountTab() {
           <CardTitle className="text-base">% lợi nhuận theo mức chiết khấu NPP</CardTitle>
           <p className="text-sm text-muted-foreground">Tính trên giá NPP sau chiết khấu. Ô đỏ là bán lỗ. Cột cuối là chiết khấu tối đa để hoà vốn.</p>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-3">
+          <CategoryFilter params={params} />
           <MatrixTable matrix={matrix.data} loading={matrix.isPending} error={matrix.error} onRetry={() => matrix.refetch()} />
         </CardContent>
       </Card>

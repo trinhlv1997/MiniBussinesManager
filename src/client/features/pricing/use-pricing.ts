@@ -8,7 +8,7 @@ import { refreshAfterChange, toQueryString } from "@/lib/resource";
 /** Mọi dữ liệu Bảng giá dùng chung khoá "pricing"; sửa giá còn làm mới Sản phẩm (giá bán nằm ở bảng products). */
 export const PRICING_KEY = "pricing";
 
-export function usePricingProducts(params: { search?: string; status?: string } = {}) {
+export function usePricingProducts(params: { search?: string; status?: string; categoryId?: string } = {}) {
   return useQuery({
     queryKey: [PRICING_KEY, "products", params],
     queryFn: () => apiRequest<PricingProduct[]>(`/pricing/products${toQueryString(params)}`),
@@ -23,8 +23,12 @@ export const useDiscountTiers = () =>
 export const usePricingSettings = (enabled = true) =>
   useQuery({ queryKey: [PRICING_KEY, "settings"], queryFn: () => apiRequest<PricingSettings>("/pricing/settings"), enabled });
 
-export const usePricingMatrix = () =>
-  useQuery({ queryKey: [PRICING_KEY, "matrix"], queryFn: () => apiRequest<PricingMatrix>("/pricing/matrix") });
+export const usePricingMatrix = (categoryId?: string) =>
+  useQuery({
+    queryKey: [PRICING_KEY, "matrix", categoryId ?? ""],
+    queryFn: () => apiRequest<PricingMatrix>(`/pricing/matrix${toQueryString({ categoryId })}`),
+    placeholderData: keepPreviousData,
+  });
 
 export const usePricingCandidates = (enabled: boolean) =>
   useQuery({ queryKey: [PRICING_KEY, "candidates"], queryFn: () => apiRequest<PricingCandidate[]>("/pricing/candidates"), enabled });

@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { downloadExcel } from "@/lib/download";
 import { toQueryString } from "@/lib/resource";
+import { useCategories } from "@/features/products/product-dialogs";
 import { useDiscountTiers } from "./use-pricing";
 
 const FILE_NAMES: Record<CustomerKind, string> = { distributor: "bang-gia-npp", dealer: "bang-gia-dai-ly", retail: "bang-gia-ban-le" };
@@ -18,12 +19,15 @@ const FILE_NAMES: Record<CustomerKind, string> = { distributor: "bang-gia-npp", 
  * Xuất file Excel bảng giá gửi khách: chỉ giá bán (không giá vốn). Trong file, % chiết khấu và số lượng là ô vàng
  * khách tự sửa được; giá sau chiết khấu và thành tiền là công thức nên tự tính lại.
  */
-export function ExportPriceSheetDialog({ search, onClose }: { search?: string; onClose: () => void }) {
+export function ExportPriceSheetDialog({ search, categoryId, onClose }: { search?: string; categoryId?: string; onClose: () => void }) {
   const tiers = useDiscountTiers();
   const [kind, setKind] = useState<CustomerKind>("distributor");
   const [percent, setPercent] = useState<number | undefined>(0);
   const [customerName, setCustomerName] = useState("");
-  const [onlyFiltered, setOnlyFiltered] = useState(Boolean(search));
+  const filtered = Boolean(search || categoryId);
+  const categories = useCategories();
+  const categoryName = categories.data?.find((category) => String(category.id) === categoryId)?.name;
+  const [onlyFiltered, setOnlyFiltered] = useState(filtered);
   const [busy, setBusy] = useState(false);
 
   const download = async () => {
@@ -34,6 +38,7 @@ export function ExportPriceSheetDialog({ search, onClose }: { search?: string; o
         discountRate: percentToRate(Math.min(percent ?? 0, 99)),
         customerName: customerName.trim() || undefined,
         search: onlyFiltered ? search : undefined,
+        categoryId: onlyFiltered ? categoryId : undefined,
       });
       await downloadExcel(`/pricing/export${query}`, FILE_NAMES[kind]);
       toast.success("Đã xuất file Excel bảng giá");
@@ -99,10 +104,10 @@ export function ExportPriceSheetDialog({ search, onClose }: { search?: string; o
           <Label htmlFor="export-customer">Tên khách hàng (không bắt buộc)</Label>
           <Input id="export-customer" maxLength={100} placeholder="Ví dụ: Công ty Điện Minh Phát" value={customerName} onChange={(event) => setCustomerName(event.target.value)} />
         </div>
-        {search && (
+        {filtered && (
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" className="size-4 accent-primary" checked={onlyFiltered} onChange={(event) => setOnlyFiltered(event.target.checked)} />
-            Chỉ xuất các mẫu khớp tìm kiếm "{search}"
+            Chỉ xuất các mẫu đang lọc: {[categoryName && `danh mục ${categoryName}`, search && `tìm "${search}"`].filter(Boolean).join(", ")}
           </label>
         )}
         <p className="text-xs text-muted-foreground">Chỉ xuất các mẫu đang kinh doanh.</p>

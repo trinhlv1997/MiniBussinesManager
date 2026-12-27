@@ -22,6 +22,15 @@ const bodyOf = ({ model, ...body }: (typeof SAMPLE)[number]) => (void model, bod
 /** Giá vốn / lợi nhuận không được xuất hiện ở bất kỳ đâu trong phản hồi cho Nhân viên. */
 const COST_KEYS = /"(costs|baseCost|bulbCost|boxCost|cartonCost|profit|margin|totalProfit|totalMargin|breakEvenDiscount|costPrice)"/;
 
+/** Tải file Excel bảng giá và lấy phần sheet / workbook (XML). */
+async function sheetOf(cookie: string, query: string) {
+  const response = await send(cookie, `/api/pricing/export${query}`);
+  expect(response.status, query).toBe(200);
+  expect(response.headers.get("content-type")).toContain("spreadsheetml");
+  const files = unzipStored(new Uint8Array(await response.arrayBuffer()));
+  return { sheet: files.get("xl/worksheets/sheet1.xml")!, workbook: files.get("xl/workbook.xml")! };
+}
+
 beforeEach(async () => {
   await createAdmin();
   admin = await loginAsAdmin();
@@ -210,14 +219,6 @@ describe("Bảng giá & Chiết khấu (API)", () => {
   });
 
   it("xuất Excel bảng giá cho khách: chỉ giá bán, % chiết khấu và số lượng sửa được, giá tự tính bằng công thức", async () => {
-    const sheetOf = async (cookie: string, query: string) => {
-      const response = await send(cookie, `/api/pricing/export${query}`);
-      expect(response.status, query).toBe(200);
-      expect(response.headers.get("content-type")).toContain("spreadsheetml");
-      const files = unzipStored(new Uint8Array(await response.arrayBuffer()));
-      return { sheet: files.get("xl/worksheets/sheet1.xml")!, workbook: files.get("xl/workbook.xml")! };
-    };
-
     // Nhân viên cũng xuất được vì file chỉ có giá bán.
     const { sheet, workbook } = await sheetOf(staff, "?customerKind=distributor&discountRate=0.05&customerName=Đại%20lý%20A");
     expect(sheet).toContain("BẢNG GIÁ NHÀ PHÂN PHỐI");
@@ -277,5 +278,17 @@ describe("Bảng giá & Chiết khấu (API)", () => {
     }
     const one = await data<Item[]>(await send(staff, "/api/pricing/price-list?categoryId=2"));
     expect(one).toEqual([expect.objectContaining({ sku: "AT-9", categoryName: "Đèn âm trần", dealerPrice: 27500, distributorPrice: 27500 })]);
+
+    // Lọc theo danh mục ở Bảng giá, ma trận Chiết khấu và file Excel gửi khách.
+    const listed = await data<PricingProduct[]>(await send(staff, "/api/pricing/products?categoryId=2"));
+    expect(listed.map((row) => [row.sku, row.categoryName])).toEqual([["AT-9", "Đèn âm trần"]]);
+    expect((await data<PricingProduct[]>(await send(admin, "/api/pricing/products?categoryId=1"))).map((row) => row.sku)).toEqual(
+      ["LM-5W", "LM-10W", "LM-15W", "LM-20W", "LM-30W", "LM-40W", "LM-50W", "LM-60W"],
+    );
+    const matrix = await data<PricingMatrix>(await send(admin, "/api/pricing/matrix?categoryId=2"));
+    expect(matrix.rows.map((row) => row.sku)).toEqual(["AT-9"]);
+    const sheet = await sheetOf(staff, "?categoryId=2");
+    expect(sheet.sheet).toContain("Âm trần 9W");
+    expect(sheet.sheet).not.toContain("LED Bulb Trụ 5W");
   });
 });

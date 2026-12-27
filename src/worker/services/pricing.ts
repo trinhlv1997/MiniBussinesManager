@@ -163,10 +163,11 @@ const sellingView = (row: PricingRow, rates: number[]): PricingProduct => ({
   tierPrices: rates.map((rate) => ({ rate, price: discountedPrice(listPriceFor("distributor", row), rate) })),
 });
 
-export async function listPricing(db: Db, actor: Actor, query: { search?: string; status?: ProductStatus }) {
+export async function listPricing(db: Db, actor: Actor, query: { search?: string; status?: ProductStatus; categoryId?: number }) {
   const filters = [
     query.search ? matchSearch(products.searchText, query.search) : undefined,
     query.status ? eq(products.status, query.status) : undefined,
+    query.categoryId ? eq(products.categoryId, query.categoryId) : undefined,
   ].filter((filter): filter is SQL => Boolean(filter));
   const [rows, tiers] = await Promise.all([pricingRows(db, filters.length ? and(...filters) : undefined), getDiscountTiers(db)]);
   const rates = tierRates(tiers);
@@ -185,8 +186,9 @@ export function listCandidates(db: Db): Promise<PricingCandidate[]> {
     .limit(500);
 }
 
-export async function getMatrix(db: Db): Promise<PricingMatrix> {
-  const [settings, tiers, rows] = await Promise.all([getPricingSettings(db), getDiscountTiers(db), pricingRows(db, eq(products.status, "active"))]);
+export async function getMatrix(db: Db, query: { categoryId?: number } = {}): Promise<PricingMatrix> {
+  const where = and(eq(products.status, "active"), query.categoryId ? eq(products.categoryId, query.categoryId) : undefined);
+  const [settings, tiers, rows] = await Promise.all([getPricingSettings(db), getDiscountTiers(db), pricingRows(db, where)]);
   const rates = [...new Set(tiers.map((tier) => tier.rate))].sort((a, b) => a - b);
   return {
     rates,
@@ -479,7 +481,11 @@ export async function listPricingPriceList(db: Db, query: PriceListQuery): Promi
 }
 
 export async function exportPriceSheet(db: Db, query: PriceExportQuery) {
-  const filters = [eq(products.status, "active"), query.search ? matchSearch(products.searchText, query.search) : undefined].filter(
+  const filters = [
+    eq(products.status, "active"),
+    query.search ? matchSearch(products.searchText, query.search) : undefined,
+    query.categoryId ? eq(products.categoryId, query.categoryId) : undefined,
+  ].filter(
     (filter): filter is SQL => Boolean(filter),
   );
   const [rows, tiers, company] = await Promise.all([pricingRows(db, and(...filters)), getDiscountTiers(db), getSettings(db)]);

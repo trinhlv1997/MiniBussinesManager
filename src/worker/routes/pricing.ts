@@ -5,6 +5,7 @@ import {
   priceExportQuery,
   priceHistoryQuery,
   pricingListQuery,
+  pricingMatrixQuery,
   pricingProductCreateSchema,
   pricingProductSchema,
   pricingSettingsSchema,
@@ -56,7 +57,7 @@ const managerRoutes = new Hono<AppEnv>()
     const { status } = await parseJson(c, pricingStatusSchema);
     return ok(c, await setPricingStatus(createDb(c.env.DB), c.get("admin"), parseId(c), status));
   })
-  .get("/matrix", async (c) => ok(c, await getMatrix(createDb(c.env.DB))))
+  .get("/matrix", async (c) => ok(c, await getMatrix(createDb(c.env.DB), parseQuery(c, pricingMatrixQuery))))
   .get("/settings", async (c) => ok(c, await getPricingSettings(createDb(c.env.DB))))
   .put("/settings", async (c) => {
     const input = await parseJson(c, pricingSettingsSchema);
