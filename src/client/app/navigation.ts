@@ -16,6 +16,7 @@ import {
   UserCog,
   UserRound,
   Users,
+  MessagesSquare,
   UsersRound,
   Wallet,
   type LucideIcon,
@@ -53,6 +54,13 @@ export const NAVIGATION: NavigationItem[] = [
     module: "tasks",
     icon: ClipboardList,
     description: "Giao việc, theo dõi tiến độ trên bảng Kanban.",
+  },
+  {
+    path: "/retro",
+    label: "Retro công việc",
+    module: "retro",
+    icon: MessagesSquare,
+    description: "Retro theo kỳ: khúc mắc, đang đạt được, hướng tới; chữ to, dễ đọc.",
   },
   {
     path: "/cham-cong",

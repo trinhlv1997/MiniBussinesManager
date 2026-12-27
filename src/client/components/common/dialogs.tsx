@@ -32,6 +32,7 @@ export function AppDialog({
   size = "lg",
   footer,
   children,
+  classNames,
 }: {
   open: boolean;
   onClose: () => void;
@@ -40,14 +41,16 @@ export function AppDialog({
   size?: keyof typeof SIZES;
   footer?: ReactNode;
   children: ReactNode;
+  /** Ghi đè kiểu chữ (vd trang Retro chữ to): khung, tiêu đề, mô tả. */
+  classNames?: { content?: string; title?: string; description?: string };
 }) {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       {/* grid-cols-1 = minmax(0, 1fr): nội dung dài (tên, danh sách) không kéo cột rộng hơn hộp thoại trên điện thoại. */}
-      <DialogContent className={cn("max-h-[92dvh] grid-cols-1 overflow-y-auto", SIZES[size])}>
+      <DialogContent className={cn("max-h-[92dvh] grid-cols-1 overflow-y-auto", SIZES[size], classNames?.content)}>
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription className={description ? undefined : "sr-only"}>
+          <DialogTitle className={classNames?.title}>{title}</DialogTitle>
+          <DialogDescription className={cn(classNames?.description, !description && "sr-only")}>
             {description ?? title}
           </DialogDescription>
         </DialogHeader>

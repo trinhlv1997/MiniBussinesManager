@@ -73,6 +73,11 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   "lead.start": "Bắt đầu chăm sóc khách tiềm năng",
   "lead.lost": "Đóng khách tiềm năng (không thành công)",
   "lead.reopen": "Mở lại khách tiềm năng",
+  "retro.period_create": "Tạo kỳ retro",
+  "retro.card_create": "Thêm thẻ retro",
+  "retro.card_update": "Sửa thẻ retro",
+  "retro.card_delete": "Xoá thẻ retro",
+  "retro.task_create": "Tạo công việc từ thẻ retro",
   "strategy.create": "Thêm tab chiến lược",
   "strategy.update": "Sửa chiến lược",
   "strategy.delete": "Xoá tab chiến lược",
@@ -98,6 +103,8 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   team: "Nhóm",
   lead: "Khách tiềm năng",
   strategy: "Chiến lược",
+  retro_period: "Kỳ retro",
+  retro_card: "Thẻ retro",
 };
 
 export const auditActionLabel = (action: string) => AUDIT_ACTION_LABELS[action] ?? action;

@@ -26,6 +26,7 @@ const UsersPage = lazy(() => import("@/pages/users-page"));
 const AuditPage = lazy(() => import("@/pages/audit-page"));
 const GuidePage = lazy(() => import("@/pages/guide-page"));
 const TasksPage = lazy(() => import("@/pages/tasks-page"));
+const RetroPage = lazy(() => import("@/pages/retro-page"));
 const LeadsPage = lazy(() => import("@/pages/leads-page"));
 const StrategyPage = lazy(() => import("@/pages/strategy-page"));
 const TeamsPage = lazy(() => import("@/pages/teams-page"));
@@ -69,6 +70,7 @@ export const router = createBrowserRouter([
       { path: "/", element: <Guard module="dashboard"><DashboardPage /></Guard> },
       { path: "/cua-toi", element: <MyDashboardPage /> },
       { path: "/cong-viec", element: <Guard module="tasks"><TasksPage /></Guard> },
+      { path: "/retro", element: <Guard module="retro"><RetroPage /></Guard> },
       { path: "/cham-cong", element: <Guard module="attendance"><AttendancePage /></Guard> },
       { path: "/nhom", element: <Guard module="teams"><TeamsPage /></Guard> },
       { path: "/nhan-vien", element: <Guard module="employees"><EmployeesPage /></Guard> },

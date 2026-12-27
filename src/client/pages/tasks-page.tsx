@@ -42,7 +42,8 @@ export default function TasksPage() {
   const { data: me } = useSession();
   const { get, update } = useListParams();
   const { people } = useTaskPeople();
-  const [dialog, setDialog] = useState<Dialog>(null);
+  // ?task=ID (vd link "Công việc" trên thẻ Retro) mở thẳng chi tiết task đó.
+  const [dialog, setDialog] = useState<Dialog>(() => (Number(get("task")) > 0 ? { kind: "view", id: Number(get("task")) } : null));
   // Lưu trên URL để thông báo "quá hạn" mở thẳng đúng bộ lọc.
   const onlyOverdue = get("overdue") === "1";
   const setOnlyOverdue = (value: boolean) => update({ overdue: value ? "1" : undefined });
@@ -161,7 +162,14 @@ export default function TasksPage() {
       {dialog?.kind === "create" && <TaskFormDialog onClose={() => setDialog(null)} />}
       {dialog?.kind === "edit" && <TaskFormDialog task={dialog.task} onClose={() => setDialog({ kind: "view", id: dialog.task.id })} />}
       {dialog?.kind === "view" && (
-        <TaskDetailDialog taskId={dialog.id} onEdit={(task) => setDialog({ kind: "edit", task })} onClose={() => setDialog(null)} />
+        <TaskDetailDialog
+          taskId={dialog.id}
+          onEdit={(task) => setDialog({ kind: "edit", task })}
+          onClose={() => {
+            setDialog(null);
+            if (get("task")) update({ task: undefined });
+          }}
+        />
       )}
     </>
   );

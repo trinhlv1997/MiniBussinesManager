@@ -170,6 +170,25 @@ const SECTIONS: Section[] = [
     ),
   },
   {
+    id: "retro",
+    title: "Retro công việc",
+    module: "retro",
+    body: (
+      <>
+        <p>Họp retro theo kỳ với 3 cột: <B>Khúc mắc</B> (hồng), <B>Đang đạt được</B> (xanh lá), <B>Hướng tới</B> (xanh dương). Mỗi ý kiến là một thẻ có nội dung, PIC (người phụ trách, hoặc All cho cả team), tiến độ % (không bắt buộc) và trạng thái Chưa làm / Đang làm / Xong.</p>
+        <Bullets>
+          <li><B>Chữ to:</B> nút <B>A−</B> / <B>A+</B> ở góc trên đổi cỡ chữ cả trang, máy nhớ lựa chọn cho lần sau.</li>
+          <li><B>Thêm ý kiến:</B> mọi người đều thêm được (nút ở cuối mỗi cột). Người chưa có tài khoản thì chọn "Người chưa có tài khoản" và nhập tên.</li>
+          <li><B>Sắp xếp / chuyển cột:</B> nhấn giữ tay nắm ở góc phải thẻ rồi kéo; trên điện thoại dùng nút <B>Chuyển cột</B>.</li>
+          <li><B>Lọc</B> theo PIC và trạng thái; chọn <B>Kỳ retro</B> để xem lại các kỳ cũ.</li>
+          <li><B>Tạo công việc</B> (Quản trị, Quản lý): tạo task trong mục Công việc, giao cho PIC và gắn với thẻ; thẻ đã có task thì hiện nút mở task đó thay vì tạo thêm.</li>
+          <li><B>Tạo kỳ mới</B> (Quản trị, Quản lý): chọn các ý chưa xong để chép sang; kỳ cũ giữ nguyên.</li>
+        </Bullets>
+        <Note>Nhân viên sửa được thẻ mình tạo hoặc mình là PIC, không xoá thẻ. Quản trị và Quản lý sửa, xoá mọi thẻ.</Note>
+      </>
+    ),
+  },
+  {
     id: "cham-cong",
     title: "Chấm công",
     module: "attendance",

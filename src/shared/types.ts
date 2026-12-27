@@ -3,6 +3,7 @@ import type { StrategyColor, StrategyIcon } from "./strategy";
 import type { LeadPotential, LeadSource, LeadStatus } from "./leads";
 import type { TaskHistoryField, TaskPriority, TaskStatus } from "./tasks";
 import type { Role } from "./permissions";
+import type { RetroColumn, RetroStatus } from "./retro";
 import type { PackagingMovementType } from "./packaging";
 import type { CashbookType, PaymentMethod } from "./cashbook";
 import type {
@@ -773,3 +774,39 @@ export type PriceChange = {
   changedBy: string | null;
   changedAt: string;
 };
+
+export type RetroPeriod = {
+  id: number;
+  name: string;
+  retroDate: string;
+  slogan: string;
+  cardCount: number;
+};
+
+export type RetroCard = {
+  id: number;
+  periodId: number;
+  column: RetroColumn;
+  content: string;
+  picUserId: number | null;
+  picAll: boolean;
+  /** Tên dạng chữ (người chưa có tài khoản, hoặc tên lưu kèm khi seed). */
+  picName: string | null;
+  /** Tên hiển thị: tên tài khoản nếu có, "All", hoặc picName. null = chưa có PIC. */
+  picLabel: string | null;
+  progress: number | null;
+  status: RetroStatus;
+  sortOrder: number;
+  taskId: number | null;
+  taskStatus: TaskStatus | null;
+  createdBy: number | null;
+  createdByName: string | null;
+  createdAt: string;
+  updatedAt: string;
+  /** Người đang xem được sửa / xoá thẻ này không (server tính, cũng chặn ở API). */
+  canEdit: boolean;
+  canDelete: boolean;
+};
+
+export type RetroPerson = { id: number; displayName: string };
+

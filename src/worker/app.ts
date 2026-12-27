@@ -18,6 +18,7 @@ import { packagingRoutes } from "./routes/packaging";
 import { pricingRoutes } from "./routes/pricing";
 import { strategyRoutes } from "./routes/strategy";
 import { taskRoutes, teamRoutes } from "./routes/tasks";
+import { retroRoutes } from "./routes/retro";
 import {
   categoryRoutes,
   customerRoutes,
@@ -69,6 +70,7 @@ app.route("/user-names", userNameRoutes);
 app.route("/notifications", notificationRoutes);
 app.route("/strategies", guarded("strategy", strategyRoutes));
 app.route("/tasks", guarded("tasks", taskRoutes));
+app.route("/retro", guarded("retro", retroRoutes));
 app.route("/attendance", guarded("attendance", attendanceRoutes));
 app.route("/teams", guarded("teams", teamRoutes));
 app.route("/employees", guarded("employees", employeeRoutes));

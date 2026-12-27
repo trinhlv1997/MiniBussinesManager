@@ -16,6 +16,7 @@ export const MODULES = [
   "dashboard",
   "strategy",
   "tasks",
+  "retro",
   "attendance",
   "teams",
   "employees",
@@ -38,9 +39,10 @@ const ROLE_MODULES: Record<Role, readonly Module[]> = {
   // Quản lý: như Nhân viên + Báo cáo, và quản lý công việc của nhóm mình (xem shared/tasks.ts).
   // "teams" với Quản lý: chỉ xem nhóm mình và thêm / bớt thành viên (services/teams.ts kiểm tra).
   // "employees" với Quản lý: chỉ xem hồ sơ của mình + thành viên nhóm mình (xem seesTeamScope).
-  manager: ["strategy", "tasks", "attendance", "teams", "employees", "customers", "leads", "products", "packaging", "pricing", "inventory", "reports"],
+  manager: ["strategy", "tasks", "retro", "attendance", "teams", "employees", "customers", "leads", "products", "packaging", "pricing", "inventory", "reports"],
+  // "retro" với Nhân viên: xem, thêm thẻ, sửa thẻ mình tạo / mình là PIC (shared/retro.ts).
   // "pricing" với Quản lý / Nhân viên: chỉ xem giá bán, xuất bảng giá và tính báo giá (canManagePricing).
-  employee: ["strategy", "tasks", "attendance", "customers", "leads", "products", "packaging", "pricing", "inventory"],
+  employee: ["strategy", "tasks", "retro", "attendance", "customers", "leads", "products", "packaging", "pricing", "inventory"],
 };
 
 export function canAccess(role: Role | null | undefined, module: Module): boolean {

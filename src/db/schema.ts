@@ -17,6 +17,7 @@ import { STRATEGY_COLORS, STRATEGY_ICONS } from "../shared/strategy";
 import { PACKAGING_MOVEMENT_TYPES } from "../shared/packaging";
 import { CASHBOOK_TYPES, PAYMENT_METHODS } from "../shared/cashbook";
 import { ATTENDANCE_SOURCES, DEFAULT_SCHEDULE } from "../shared/attendance";
+import { DEFAULT_RETRO_SLOGAN, RETRO_COLUMNS, RETRO_STATUSES } from "../shared/retro";
 
 /**
  * Conventions
@@ -808,3 +809,54 @@ export const strategySteps = sqliteTable(
   },
   (t) => [index("strategy_steps_strategy_idx").on(t.strategyId, t.sortOrder)],
 );
+
+/** Kỳ retro công việc (mỗi buổi retro một kỳ). Kỳ cũ giữ nguyên để xem lại. */
+export const retroPeriods = sqliteTable(
+  "retro_periods",
+  {
+    id: integer("id").primaryKey(),
+    name: text("name").notNull(),
+    /** Ngày họp retro, YYYY-MM-DD. */
+    retroDate: text("retro_date").notNull(),
+    slogan: text("slogan").notNull().default(DEFAULT_RETRO_SLOGAN),
+    ...authorship,
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("retro_periods_name_unique").on(t.name), index("retro_periods_date_idx").on(t.retroDate)],
+);
+
+/**
+ * Thẻ ý kiến của một kỳ retro. PIC là một trong ba: tài khoản (pic_user_id), cả team (pic_all = 1)
+ * hoặc tên dạng chữ khi người đó chưa có tài khoản (pic_name). sort_order là số thực để chèn / kéo thả
+ * chỉ cập nhật đúng thẻ được kéo.
+ */
+export const retroCards = sqliteTable(
+  "retro_cards",
+  {
+    id: integer("id").primaryKey(),
+    periodId: integer("period_id")
+      .notNull()
+      .references(() => retroPeriods.id, { onDelete: "cascade" }),
+    column: text("column_key", { enum: RETRO_COLUMNS }).notNull(),
+    content: text("content").notNull(),
+    picUserId: integer("pic_user_id").references(() => adminUsers.id, { onDelete: "set null" }),
+    picAll: integer("pic_all", { mode: "boolean" }).notNull().default(false),
+    picName: text("pic_name"),
+    /** 0-100, NULL khi không theo dõi tiến độ. */
+    progress: integer("progress"),
+    status: text("status", { enum: RETRO_STATUSES }).notNull().default("todo"),
+    sortOrder: real("sort_order").notNull().default(0),
+    /** Công việc tạo từ thẻ (mục Công việc). Xoá task thì thẻ chỉ mất liên kết. */
+    taskId: integer("task_id").references(() => tasks.id, { onDelete: "set null" }),
+    ...authorship,
+    ...timestamps,
+  },
+  (t) => [
+    index("retro_cards_period_idx").on(t.periodId, t.column, t.sortOrder),
+    index("retro_cards_task_idx").on(t.taskId),
+    check("retro_cards_column_check", sql`${t.column} IN ('issue', 'achieved', 'goal')`),
+    check("retro_cards_status_check", sql`${t.status} IN ('todo', 'doing', 'done')`),
+    check("retro_cards_progress_check", sql`${t.progress} IS NULL OR (${t.progress} BETWEEN 0 AND 100)`),
+  ],
+);
+

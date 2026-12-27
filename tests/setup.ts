@@ -19,6 +19,8 @@ const DELETE_UNREFERENCED_TRANSACTIONS = `
   )`;
 
 const DELETE_STATEMENTS = [
+  "DELETE FROM retro_cards",
+  "DELETE FROM retro_periods",
   "DELETE FROM task_history",
   "DELETE FROM tasks",
   "DELETE FROM team_members",
