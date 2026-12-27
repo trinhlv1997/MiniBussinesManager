@@ -44,6 +44,14 @@ const modelColumn: Column<{ sku: string; name: string }> = {
   ),
 };
 
+/** Cột Danh mục (bảng đã xếp theo danh mục rồi theo giá, server sắp sẵn). */
+const categoryColumn: Column<{ categoryName: string }> = {
+  key: "category",
+  header: "Danh mục",
+  className: "min-w-32 whitespace-normal font-medium",
+  cell: (row) => row.categoryName,
+};
+
 function usePricingList() {
   const params = useListParams();
   const filters = { search: params.get("search") || undefined, status: params.get("status") || undefined };
@@ -88,13 +96,14 @@ export function PriceListTab({ manages }: { manages: boolean }) {
   const carton = settings && !settings.includeCarton;
 
   const columns: Column<PricingProduct>[] = [
+    categoryColumn,
     { ...modelColumn, cardTitle: true },
     { key: "unit", header: "ĐVT", className: "whitespace-nowrap", cell: (row) => row.unit },
     // Chi phí và giá gốc: server chỉ gửi cho Quản trị.
     ...(manages
       ? [
           costColumn("bulb", "Giá bóng", (c) => c.bulbCost),
-          costColumn("boxShare", "Vỏ hộp", (c) => c.boxShare),
+          costColumn("box", "Vỏ hộp", (c) => c.boxCost),
           costColumn("carton", carton ? "Vỏ thùng (tắt)" : "Vỏ thùng", (c) => c.cartonShare, carton ? "text-muted-foreground" : undefined),
           costColumn("ops", "Vận hành", (c) => c.operatingCost),
           costColumn("ship", "Vận chuyển", (c) => c.shippingCost),
@@ -186,7 +195,7 @@ export function PriceListTab({ manages }: { manages: boolean }) {
       />
       <p className="mb-3 text-sm text-muted-foreground">
         {manages
-          ? "Giá gốc = giá bóng + vỏ hộp × tỷ lệ + vỏ thùng (nếu bật) + vận hành + vận chuyển. Cột NPP −% là giá NPP sau từng mức chiết khấu; số đỏ là thấp hơn giá gốc. Kéo ngang để xem hết các cột."
+          ? "Giá gốc = giá bóng + vỏ hộp + vỏ thùng (nếu bật) + vận hành + vận chuyển. Cột NPP −% là giá NPP sau từng mức chiết khấu; số đỏ là thấp hơn giá gốc. Kéo ngang để xem hết các cột."
           : "Giá bán (₫) theo loại khách. Cột NPP −% là giá NPP sau từng mức chiết khấu theo giá trị đơn."}
       </p>
       <DataTable
@@ -228,9 +237,10 @@ export function CostTab() {
   const settings = usePricingSettings();
   const s = settings.data;
   const columns: Column<PricingProduct>[] = [
-    modelColumn,
+    categoryColumn,
+    { ...modelColumn, cardTitle: true },
     { key: "bulb", header: "Giá bóng", className: right, cell: (row) => money(row.costs?.bulbCost) },
-    { key: "box", header: "Vỏ hộp", className: right, cell: (row) => money(row.costs?.boxShare) },
+    { key: "box", header: "Vỏ hộp", className: right, cell: (row) => money(row.costs?.boxCost) },
     {
       key: "carton",
       header: s && !s.includeCarton ? "Vỏ thùng (đang tắt)" : "Vỏ thùng",
@@ -260,7 +270,7 @@ export function CostTab() {
     <>
       <PricingToolbar params={params} />
       <p className="mb-3 text-sm text-muted-foreground">
-        Giá gốc = giá bóng + vỏ hộp × tỷ lệ vỏ hộp + vỏ thùng (nếu bật) + vận hành + vận chuyển. % lợi nhuận = lợi nhuận / giá gốc. Đổi tỷ lệ và chi phí chung ở tab Thông số chung.
+        Giá gốc = giá bóng + vỏ hộp + vỏ thùng (nếu bật) + vận hành + vận chuyển. % lợi nhuận = lợi nhuận / giá gốc. Đổi chi phí chung ở tab Thông số chung.
       </p>
       <DataTable columns={columns} rows={list.data} rowKey={(row) => row.productId} isLoading={list.isPending} error={list.error} onRetry={() => list.refetch()} />
     </>
@@ -364,7 +374,8 @@ type MatrixRow = PricingMatrix["rows"][number];
 
 function MatrixTable({ matrix, loading, error, onRetry }: { matrix?: PricingMatrix; loading: boolean; error: Error | null; onRetry: () => void }) {
   const columns: Column<MatrixRow>[] = [
-    modelColumn,
+    categoryColumn,
+    { ...modelColumn, cardTitle: true },
     {
       key: "cost",
       header: "Giá gốc / NPP",
@@ -410,13 +421,12 @@ export function SettingsTab() {
   return <SettingsForm settings={settings.data} />;
 }
 
-type SettingsDraft = { operatingCost?: number; shippingCost?: number; boxPercent?: number; includeCarton: boolean; dealerPercent?: number };
+type SettingsDraft = { operatingCost?: number; shippingCost?: number; includeCarton: boolean; dealerPercent?: number };
 
 function SettingsForm({ settings }: { settings: PricingSettings }) {
   const [draft, setDraft] = useState<SettingsDraft>({
     operatingCost: settings.operatingCost,
     shippingCost: settings.shippingCost,
-    boxPercent: rateToPercent(settings.boxRatio),
     includeCarton: settings.includeCarton,
     dealerPercent: rateToPercent(settings.dealerRatio),
   });
@@ -426,14 +436,13 @@ function SettingsForm({ settings }: { settings: PricingSettings }) {
 
   const submit = () => {
     const missing: Record<string, string> = {};
-    for (const key of ["operatingCost", "shippingCost", "boxPercent", "dealerPercent"] as const) if (draft[key] === undefined) missing[key] = "Vui lòng nhập";
+    for (const key of ["operatingCost", "shippingCost", "dealerPercent"] as const) if (draft[key] === undefined) missing[key] = "Vui lòng nhập";
     setErrors(missing);
     if (Object.keys(missing).length) return;
     save.mutate(
       {
         operatingCost: draft.operatingCost!,
         shippingCost: draft.shippingCost!,
-        boxRatio: percentToRate(draft.boxPercent!),
         includeCarton: draft.includeCarton,
         dealerRatio: percentToRate(draft.dealerPercent!),
       },
@@ -444,7 +453,6 @@ function SettingsForm({ settings }: { settings: PricingSettings }) {
           setErrors({
             operatingCost: fields.operatingCost ?? "",
             shippingCost: fields.shippingCost ?? "",
-            boxPercent: fields.boxRatio ?? "",
             dealerPercent: fields.dealerRatio ?? "",
           });
           toast.error(failure.message);
@@ -471,7 +479,6 @@ function SettingsForm({ settings }: { settings: PricingSettings }) {
         <div className="grid gap-4 sm:grid-cols-2">
           {field("operatingCost", "Chi phí vận hành (₫/bóng)", "Cộng vào giá gốc mỗi bóng", <NumberInput aria-label="Chi phí vận hành" value={draft.operatingCost} onChange={(operatingCost) => set({ operatingCost })} />)}
           {field("shippingCost", "Chi phí vận chuyển (₫/bóng)", "Cộng vào giá gốc mỗi bóng", <NumberInput aria-label="Chi phí vận chuyển" value={draft.shippingCost} onChange={(shippingCost) => set({ shippingCost })} />)}
-          {field("boxPercent", "Tỷ lệ vỏ hộp tính vào giá (%)", "Nhân với giá vỏ hộp 100% của từng mẫu", <PercentInput aria-label="Tỷ lệ vỏ hộp" value={draft.boxPercent} onChange={(boxPercent) => set({ boxPercent })} />)}
           {field("dealerPercent", "Giá đại lý (% giá niêm yết)", "Giá đại lý = giá niêm yết × tỷ lệ này", <PercentInput aria-label="Tỷ lệ giá đại lý" value={draft.dealerPercent} onChange={(dealerPercent) => set({ dealerPercent })} />)}
         </div>
         <div className="flex items-start gap-2.5 rounded-lg border p-3">
@@ -497,7 +504,7 @@ const FIELD_LABELS: Record<string, string> = {
   distributorPrice: "Giá NPP",
   dealerPrice: "Giá đại lý",
   bulbCost: "Giá bóng",
-  boxCost: "Vỏ hộp 100%",
+  boxCost: "Vỏ hộp",
   cartonCost: "Vỏ thùng",
   status: "Trạng thái",
   operatingCost: "Chi phí vận hành",

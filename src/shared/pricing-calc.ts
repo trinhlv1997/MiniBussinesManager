@@ -3,7 +3,7 @@
  * giao diện chỉ hiển thị số server trả về. DB chỉ lưu dữ liệu đầu vào (giá bóng, vỏ hộp, vỏ thùng, giá bán,
  * thông số chung, các mức chiết khấu); mọi giá trị dưới đây đều tính lại mỗi lần đọc.
  *
- *   Giá gốc        = giá bóng + vỏ hộp 100% × tỷ lệ vỏ hộp + vỏ thùng (nếu bật) + vận hành + vận chuyển
+ *   Giá gốc        = giá bóng + vỏ hộp + vỏ thùng (nếu bật) + vận hành + vận chuyển
  *   Giá khách lẻ   = giá niêm yết
  *   Giá đại lý     = giá niêm yết × tỷ lệ giá đại lý
  *   Giá NPP sau CK = giá NPP × (1 − chiết khấu)
@@ -19,8 +19,6 @@ export type PricingSettings = {
   operatingCost: number;
   /** Chi phí vận chuyển mỗi bóng (VND). */
   shippingCost: number;
-  /** Phần giá vỏ hộp tính vào giá gốc, 0..1 (0.6 = 60%). Luôn nhân với giá vỏ hộp 100%. */
-  boxRatio: number;
   /** Có cộng vỏ thùng vào giá gốc không. */
   includeCarton: boolean;
   /** Giá đại lý = giá niêm yết × tỷ lệ này, 0..1 (0.55 = 55%). */
@@ -30,7 +28,6 @@ export type PricingSettings = {
 export const DEFAULT_PRICING_SETTINGS: PricingSettings = {
   operatingCost: 1746,
   shippingCost: 1250,
-  boxRatio: 0.6,
   includeCarton: true,
   dealerRatio: 0.55,
 };
@@ -48,7 +45,7 @@ export const DEFAULT_DISCOUNT_TIERS: DiscountTier[] = [
 /** Chi phí đầu vào của một mẫu (VND/bóng). */
 export type CostInputs = {
   bulbCost: number;
-  /** Giá vỏ hộp 100% (chưa nhân tỷ lệ). */
+  /** Giá vỏ hộp, tính đủ vào giá gốc (không nhân tỷ lệ). */
   boxCost: number;
   /** Vỏ thùng chia cho mỗi bóng. */
   cartonCost: number;
@@ -64,15 +61,12 @@ export const CUSTOMER_KIND_LABELS: Record<CustomerKind, string> = {
 
 const money = (value: number) => Math.round(value);
 
-/** Phần vỏ hộp tính vào giá gốc: nhân tỷ lệ đúng MỘT lần, luôn từ giá vỏ hộp 100%. */
-export const boxShare = (boxCost: number, settings: PricingSettings) => money(boxCost * settings.boxRatio);
-
 export const cartonShare = (cartonCost: number, settings: PricingSettings) => (settings.includeCarton ? cartonCost : 0);
 
 export function baseCost(inputs: CostInputs, settings: PricingSettings): number {
   return money(
     inputs.bulbCost +
-      inputs.boxCost * settings.boxRatio +
+      inputs.boxCost +
       cartonShare(inputs.cartonCost, settings) +
       settings.operatingCost +
       settings.shippingCost,

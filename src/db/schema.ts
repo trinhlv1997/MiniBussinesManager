@@ -510,7 +510,7 @@ export const pricingSettings = sqliteTable(
     id: integer("id").primaryKey(),
     operatingCost: integer("operating_cost").notNull(),
     shippingCost: integer("shipping_cost").notNull(),
-    /** Tỷ lệ thập phân 0..1. */
+    /** Không còn dùng: vỏ hộp giờ tính đủ 100% vào giá gốc. Giữ cột vì không xoá dữ liệu (SQLite không bỏ cột NOT NULL nhẹ nhàng). */
     boxRatio: real("box_ratio").notNull(),
     includeCarton: integer("include_carton", { mode: "boolean" }).notNull(),
     dealerRatio: real("dealer_ratio").notNull(),

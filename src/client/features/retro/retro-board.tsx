@@ -13,7 +13,7 @@ import {
   type CollisionDetection,
   type DragEndEvent,
 } from "@dnd-kit/core";
-import { ArrowLeftRight, ClipboardPlus, ExternalLink, GripVertical, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, ClipboardPlus, ExternalLink, GripVertical, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
@@ -34,13 +34,16 @@ const collisionDetection: CollisionDetection = (args) => {
   return underPointer.length > 0 ? underPointer : rectIntersection(args);
 };
 
-function CardBody({ card }: { card: RetroCard }) {
+/** `showPic = false` trong nhóm theo người (tên đã ở tiêu đề nhóm). */
+function CardBody({ card, showPic = true }: { card: RetroCard; showPic?: boolean }) {
   return (
     <>
       <p className={cn(RT.text, "font-medium whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]")}>{card.content}</p>
-      <p className={cn(RT.text, "mt-2 text-foreground")}>
-        <span className="font-semibold">PIC:</span> {card.picLabel ?? <span className="text-muted-foreground">Chưa có</span>}
-      </p>
+      {showPic && (
+        <p className={cn(RT.text, "mt-2 text-foreground")}>
+          <span className="font-semibold">PIC:</span> {card.picLabel ?? <span className="text-muted-foreground">Chưa có</span>}
+        </p>
+      )}
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <span className={cn(RT.meta, "rounded-md border px-2 py-0.5 font-semibold", STATUS_STYLES[card.status])}>{RETRO_STATUS_LABELS[card.status]}</span>
         {card.progress !== null && (
@@ -78,7 +81,7 @@ function Card({ card, canCreateTask, onAction }: { card: RetroCard; canCreateTas
       >
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
-            <CardBody card={card} />
+            <CardBody card={card} showPic={false} />
           </div>
           {card.canEdit && (
             <button
@@ -135,11 +138,75 @@ function Card({ card, canCreateTask, onAction }: { card: RetroCard; canCreateTas
   );
 }
 
+const NO_PIC = "Chưa có PIC";
+
+/** Gom thẻ theo PIC, giữ thứ tự xuất hiện đầu tiên (theo thứ tự thẻ trong cột). */
+function groupByPic(cards: RetroCard[]) {
+  const groups = new Map<string, RetroCard[]>();
+  for (const card of cards) {
+    const label = card.picLabel ?? NO_PIC;
+    groups.set(label, [...(groups.get(label) ?? []), card]);
+  }
+  return [...groups.entries()].map(([label, items]) => ({ label, items }));
+}
+
+/** Một người trong cột: tiêu đề "Tên · n ý" bấm để thu gọn / mở, bên dưới là các thẻ của người đó. */
+function PersonGroup({
+  column,
+  label,
+  cards,
+  collapsed,
+  onToggle,
+  canCreateTask,
+  onAction,
+}: {
+  column: RetroColumn;
+  label: string;
+  cards: RetroCard[];
+  collapsed: boolean;
+  onToggle: () => void;
+  canCreateTask: boolean;
+  onAction: (action: CardAction) => void;
+}) {
+  const done = cards.filter((card) => card.status === "done").length;
+  const listId = `retro-group-${column}-${label}`.replace(/\s+/g, "-");
+  return (
+    <li className="rounded-xl border bg-background/60 p-2">
+      <button
+        type="button"
+        aria-expanded={!collapsed}
+        aria-controls={listId}
+        onClick={onToggle}
+        className={cn(
+          RT.text,
+          "flex min-h-12 w-full items-center gap-2 rounded-lg px-2 py-1 text-left font-bold hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+          COLUMN_STYLES[column].heading,
+        )}
+      >
+        <ChevronDown className={cn("size-[1.1em] shrink-0 transition-transform", collapsed && "-rotate-90")} aria-hidden />
+        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{label}</span>
+        <span className={cn(RT.meta, "shrink-0 font-semibold whitespace-nowrap tabular-nums")}>
+          {cards.length} ý{done > 0 ? ` · ${done} xong` : ""}
+        </span>
+      </button>
+      {!collapsed && (
+        <ul id={listId} className="mt-2 flex flex-col gap-3">
+          {cards.map((card) => (
+            <Card key={card.id} card={card} canCreateTask={canCreateTask} onAction={onAction} />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
 function Column({
   column,
   cards,
   total,
   filtered,
+  collapsed,
+  onToggle,
   canCreateTask,
   onAction,
 }: {
@@ -147,6 +214,8 @@ function Column({
   cards: RetroCard[];
   total: number;
   filtered: boolean;
+  collapsed: Set<string>;
+  onToggle: (key: string) => void;
   canCreateTask: boolean;
   onAction: (action: CardAction) => void;
 }) {
@@ -167,8 +236,17 @@ function Column({
         </span>
       </header>
       <ul className="flex flex-col gap-3">
-        {cards.map((card) => (
-          <Card key={card.id} card={card} canCreateTask={canCreateTask} onAction={onAction} />
+        {groupByPic(cards).map((group) => (
+          <PersonGroup
+            key={group.label}
+            column={column}
+            label={group.label}
+            cards={group.items}
+            collapsed={collapsed.has(`${column}:${group.label}`)}
+            onToggle={() => onToggle(`${column}:${group.label}`)}
+            canCreateTask={canCreateTask}
+            onAction={onAction}
+          />
         ))}
       </ul>
       {cards.length === 0 && <p className={cn(RT.text, "py-4 text-center text-muted-foreground")}>{filtered ? "Không có thẻ phù hợp bộ lọc." : "Chưa có ý kiến."}</p>}
@@ -180,8 +258,20 @@ function Column({
   );
 }
 
+const COLLAPSED_KEY = "retro.collapsedGroups";
+
+/** Nhóm người đang thu gọn ("cột:tên"), nhớ trên máy này. */
+function readCollapsed(): Set<string> {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "[]");
+    return new Set(Array.isArray(saved) ? saved.filter((item): item is string => typeof item === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
 /**
- * Bảng retro 3 cột. Màn hình rộng: 3 cột cạnh nhau; nhỏ hơn: xếp dọc (không cuộn ngang). Kéo bằng tay nắm ở góc thẻ
+ * Bảng retro 3 cột, trong mỗi cột thẻ gộp theo người phụ trách (PIC). Màn hình rộng: 3 cột cạnh nhau; nhỏ hơn: xếp dọc (không cuộn ngang). Kéo bằng tay nắm ở góc thẻ
  * (chuột, cảm ứng nhấn giữ, hoặc bàn phím Space + phím mũi tên); nút "Chuyển cột" làm cùng việc trên điện thoại.
  */
 export function RetroBoard({
@@ -200,6 +290,19 @@ export function RetroBoard({
   onMove: (id: number, column: RetroColumn, beforeId: number | null) => void;
 }) {
   const [active, setActive] = useState<RetroCard | null>(null);
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const toggle = (key: string) =>
+    setCollapsed((previous) => {
+      const next = new Set(previous);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      try {
+        localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
+      } catch {
+        // Không lưu được thì chỉ nhớ trong lần xem này.
+      }
+      return next;
+    });
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
@@ -238,6 +341,8 @@ export function RetroBoard({
             cards={cards.filter((card) => card.column === column)}
             total={allCards.filter((card) => card.column === column).length}
             filtered={filtered}
+            collapsed={collapsed}
+            onToggle={toggle}
             canCreateTask={canCreateTask}
             onAction={onAction}
           />

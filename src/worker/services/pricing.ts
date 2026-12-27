@@ -6,7 +6,6 @@ import {
   DEFAULT_PRICING_SETTINGS,
   autoDiscountFor,
   baseCost,
-  boxShare,
   breakEvenDiscount,
   cartonShare,
   dealerPriceOf,
@@ -55,7 +54,6 @@ export async function getPricingSettings(db: Db): Promise<PricingSettings> {
     .select({
       operatingCost: pricingSettings.operatingCost,
       shippingCost: pricingSettings.shippingCost,
-      boxRatio: pricingSettings.boxRatio,
       includeCarton: pricingSettings.includeCarton,
       dealerRatio: pricingSettings.dealerRatio,
     })
@@ -76,6 +74,7 @@ const rowColumns = {
   productId: products.id,
   sku: products.sku,
   name: products.name,
+  categoryName: productCategories.name,
   unit: products.unit,
   status: products.status,
   salePrice: products.salePrice,
@@ -89,6 +88,7 @@ type PricingRow = {
   productId: number;
   sku: string;
   name: string;
+  categoryName: string;
   unit: string;
   status: ProductStatus;
   salePrice: number;
@@ -99,15 +99,21 @@ type PricingRow = {
   cartonCost: number;
 };
 
-/** Sản phẩm nằm trong Bảng giá = có dòng product_costs. */
-function pricingRows(db: Db, where?: SQL): Promise<PricingRow[]> {
-  return db
+/**
+ * Sản phẩm nằm trong Bảng giá = có dòng product_costs. Xếp theo danh mục (chữ cái tiếng Việt; SQLite so theo byte
+ * nên xếp lại ở đây) rồi theo giá niêm yết tăng dần.
+ */
+async function pricingRows(db: Db, where?: SQL): Promise<PricingRow[]> {
+  const rows = await db
     .select(rowColumns)
     .from(productCosts)
     .innerJoin(products, eq(products.id, productCosts.productId))
+    .innerJoin(productCategories, eq(productCategories.id, products.categoryId))
     .where(where)
-    .orderBy(asc(products.salePrice), asc(products.name))
     .limit(500);
+  return rows.sort(
+    (a, b) => a.categoryName.localeCompare(b.categoryName, "vi") || a.salePrice - b.salePrice || a.name.localeCompare(b.name, "vi", { numeric: true }),
+  );
 }
 
 async function pricingRow(db: Db, productId: number): Promise<PricingRow> {
@@ -130,7 +136,6 @@ function withCosts(row: PricingRow, settings: PricingSettings, rates: number[]):
     costs: {
       bulbCost: row.bulbCost,
       boxCost: row.boxCost,
-      boxShare: boxShare(row.boxCost, settings),
       cartonCost: row.cartonCost,
       cartonShare: cartonShare(row.cartonCost, settings),
       operatingCost: settings.operatingCost,
@@ -149,6 +154,7 @@ const sellingView = (row: PricingRow, rates: number[]): PricingProduct => ({
   productId: row.productId,
   sku: row.sku,
   name: row.name,
+  categoryName: row.categoryName,
   unit: row.unit,
   status: row.status,
   salePrice: row.salePrice,
@@ -191,6 +197,7 @@ export async function getMatrix(db: Db): Promise<PricingMatrix> {
         productId: row.productId,
         sku: row.sku,
         name: row.name,
+        categoryName: row.categoryName,
         distributorPrice: row.distributorPrice,
         baseCost: cost,
         cells: rates.map((rate) => {
@@ -314,8 +321,9 @@ export async function addPricingProduct(db: Db, actor: Actor, input: PricingProd
 /** Thông tin sản phẩm (không chi phí) để dựng dòng "sau khi sửa" cho lịch sử. */
 async function productAfter(db: Db, productId: number) {
   const [row] = await db
-    .select({ productId: products.id, sku: products.sku, name: products.name, unit: products.unit, status: products.status })
+    .select({ productId: products.id, sku: products.sku, name: products.name, categoryName: productCategories.name, unit: products.unit, status: products.status })
     .from(products)
+    .innerJoin(productCategories, eq(productCategories.id, products.categoryId))
     .where(eq(products.id, productId))
     .limit(1);
   if (!row) throw notFound("Không tìm thấy sản phẩm");
@@ -355,7 +363,7 @@ export async function updatePricingSettings(db: Db, actor: Actor, input: Pricing
   const queries: BatchItem<"sqlite">[] = [
     db
       .insert(pricingSettings)
-      .values({ id: SETTINGS_ID, ...input, updatedBy: actor.id })
+      .values({ id: SETTINGS_ID, ...input, boxRatio: 1, updatedBy: actor.id })
       .onConflictDoUpdate({ target: pricingSettings.id, set: { ...input, updatedBy: actor.id, updatedAt: new Date().toISOString() } }),
     ...historyQueries(
       db,

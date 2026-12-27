@@ -13,16 +13,16 @@ import {
 import { SAMPLE } from "./pricing-sample";
 
 
-// Mẫu | Giá gốc | % LN ở CK 0% / 5% / 10% / 12% | CK hoà vốn
+// Mẫu | Giá gốc (vỏ hộp tính đủ, không nhân tỷ lệ) | % LN ở CK 0% / 5% / 10% / 12% | CK hoà vốn
 const EXPECTED: [string, number, string, string, string, string, string][] = [
-  ["5W", 10319, "6,6%", "1,3%", "-4,1%", "-6,2%", "6,2%"],
-  ["10W", 12121, "7,3%", "1,9%", "-3,5%", "-5,6%", "6,8%"],
-  ["15W", 14618, "6,0%", "0,7%", "-4,6%", "-6,7%", "5,7%"],
-  ["20W", 17458, "6,0%", "0,7%", "-4,6%", "-6,7%", "5,6%"],
-  ["30W", 24048, "6,0%", "0,7%", "-4,6%", "-6,7%", "5,7%"],
-  ["40W", 31095, "4,5%", "-0,7%", "-5,9%", "-8,0%", "4,3%"],
-  ["50W", 36340, "4,6%", "-0,7%", "-5,9%", "-8,0%", "4,4%"],
-  ["60W", 42012, "4,7%", "-0,5%", "-5,7%", "-7,8%", "4,5%"],
+  ["5W", 10959, "0,4%", "-4,6%", "-9,7%", "-11,7%", "0,4%"],
+  ["10W", 12761, "1,9%", "-3,2%", "-8,3%", "-10,4%", "1,8%"],
+  ["15W", 15546, "-0,3%", "-5,3%", "-10,3%", "-12,3%", "-0,3%"],
+  ["20W", 18386, "0,6%", "-4,4%", "-9,4%", "-11,5%", "0,6%"],
+  ["30W", 25528, "-0,1%", "-5,1%", "-10,1%", "-12,1%", "-0,1%"],
+  ["40W", 32935, "-1,3%", "-6,3%", "-11,2%", "-13,2%", "-1,3%"],
+  ["50W", 38248, "-0,6%", "-5,6%", "-10,6%", "-12,6%", "-0,7%"],
+  ["60W", 44228, "-0,5%", "-5,5%", "-10,5%", "-12,5%", "-0,5%"],
 ];
 
 const settings = DEFAULT_PRICING_SETTINGS;
@@ -36,13 +36,13 @@ describe("công thức Bảng giá & Chiết khấu", () => {
     expect(formatRate(breakEvenDiscount(sample.distributorPrice, cost))).toBe(breakEven);
   });
 
-  it("tắt vỏ thùng thì giá gốc không cộng vỏ thùng (5W = 10.159)", () => {
-    expect(baseCost(SAMPLE[0]!, { ...settings, includeCarton: false })).toBe(10159);
+  it("tắt vỏ thùng thì giá gốc không cộng vỏ thùng (5W = 10.799)", () => {
+    expect(baseCost(SAMPLE[0]!, { ...settings, includeCarton: false })).toBe(10799);
   });
 
-  it("nhân tỷ lệ vỏ hộp đúng một lần, từ giá vỏ hộp 100%", () => {
+  it("vỏ hộp tính đủ giá vào giá gốc, không nhân tỷ lệ", () => {
     const withoutBox = baseCost({ ...SAMPLE[0]!, boxCost: 0 }, settings);
-    expect(baseCost(SAMPLE[0]!, settings) - withoutBox).toBe(960); // 1.600 × 60%
+    expect(baseCost(SAMPLE[0]!, settings) - withoutBox).toBe(1600);
   });
 
   it("áp mức chiết khấu theo giá trị đơn trước chiết khấu", () => {

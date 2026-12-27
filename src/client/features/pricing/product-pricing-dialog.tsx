@@ -49,7 +49,6 @@ export function ProductPricingDialog({ product, onClose }: { product?: PricingPr
     setValue("salePrice", candidate.salePrice);
     setValue("distributorPrice", candidate.distributorPrice ?? candidate.salePrice);
   }, [picked, candidates.data, setValue]);
-  const ratio = settings.data ? formatRate(settings.data.boxRatio, 0) : "theo Thông số chung";
 
   return (
     <FormDialog
@@ -83,7 +82,7 @@ export function ProductPricingDialog({ product, onClose }: { product?: PricingPr
       <fieldset className="grid gap-4 sm:grid-cols-3">
         <legend className="mb-2 text-sm font-medium">Chi phí (₫/bóng)</legend>
         <NumberField control={form.control} name="bulbCost" label="Giá bóng" />
-        <NumberField control={form.control} name="boxCost" label="Vỏ hộp 100%" hint={`Tính vào giá ${ratio}`} />
+        <NumberField control={form.control} name="boxCost" label="Vỏ hộp" hint="Tính đủ vào giá gốc" />
         <NumberField control={form.control} name="cartonCost" label="Vỏ thùng / bóng" />
       </fieldset>
     </FormDialog>

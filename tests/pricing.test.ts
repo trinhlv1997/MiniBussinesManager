@@ -48,21 +48,23 @@ describe("Bảng giá & Chiết khấu (API)", () => {
     const list = await data<PricingProduct[]>(await send(admin, "/api/pricing/products"));
     const five = list.find((row) => row.sku === "LM-5W")!;
     expect(five).toMatchObject({ salePrice: 25000, distributorPrice: 11000, dealerPrice: 13750 });
-    expect(five.costs).toMatchObject({ boxShare: 960, cartonShare: 160, baseCost: 10319 });
-    expect(five.costs!.distributor.profit).toBe(681);
+    expect(five.categoryName).toBe("Bóng Trụ");
+    // Vỏ hộp tính đủ giá (không nhân tỷ lệ): 6.203 + 1.600 + 160 + 1.746 + 1.250 = 10.959.
+    expect(five.costs).toMatchObject({ boxCost: 1600, cartonShare: 160, baseCost: 10959 });
+    expect(five.costs!.distributor.profit).toBe(41);
 
     const matrix = await data<PricingMatrix>(await send(admin, "/api/pricing/matrix"));
     expect(matrix.rates).toEqual([0, 0.05, 0.1, 0.12]);
     const forty = matrix.rows.find((row) => row.sku === "LM-40W")!;
-    expect(forty.baseCost).toBe(31095);
+    expect(forty).toMatchObject({ categoryName: "Bóng Trụ", baseCost: 32935 });
     expect(forty.cells.map((cell) => cell.price)).toEqual([32500, 30875, 29250, 28600]);
     expect(forty.cells[1]!.profit).toBeLessThan(0);
 
     // Tắt vỏ thùng: giá gốc 5W = 10.159.
-    const settings = { operatingCost: 1746, shippingCost: 1250, boxRatio: 0.6, includeCarton: false, dealerRatio: 0.55 };
+    const settings = { operatingCost: 1746, shippingCost: 1250, includeCarton: false, dealerRatio: 0.55 };
     expect((await send(admin, "/api/pricing/settings", settings, "PUT")).status).toBe(200);
     const after = await data<PricingProduct[]>(await send(admin, "/api/pricing/products?search=lm-5w"));
-    expect(after.map((row) => row.costs!.baseCost)).toEqual([10159]);
+    expect(after.map((row) => row.costs!.baseCost)).toEqual([10799]);
   });
 
   it("báo giá NPP tự áp mức chiết khấu theo giá trị đơn trước chiết khấu", async () => {
@@ -71,24 +73,26 @@ describe("Bảng giá & Chiết khấu (API)", () => {
     // 4.545 × 11.000 = 49.995.000 → 0%; 4.546 × 11.000 = 50.006.000 → 5%.
     expect((await quoteFor(4545)).discountRate).toBe(0);
     const five = await quoteFor(4546);
-    expect(five).toMatchObject({ subtotal: 50_006_000, discountRate: 0.05, total: 4546 * 10450, needsApproval: false });
+    // Giá gốc 5W = 10.959 (vỏ hộp tính đủ) nên mức 5% (10.450 đ/bóng) đã dưới giá gốc → cần duyệt.
+    expect(five).toMatchObject({ subtotal: 50_006_000, discountRate: 0.05, total: 4546 * 10450, needsApproval: true });
     expect(five.nextTier).toMatchObject({ minOrderValue: 200_000_000, rate: 0.1 });
 
     const big = await quoteFor(20000);
     expect(big).toMatchObject({ discountRate: 0.1, needsApproval: true });
-    expect(big.lines[0]).toMatchObject({ unitPrice: 9900, baseCost: 10319, profit: -419, needsApproval: true });
+    expect(big.lines[0]).toMatchObject({ unitPrice: 9900, baseCost: 10959, profit: -1059, needsApproval: true });
 
     // Chiết khấu % nhập tay thay cho mức tự động, áp cho cả khách lẻ / đại lý; không còn gợi ý mức kế tiếp.
     const manual = await data<QuoteResponse>(
-      await send(admin, "/api/pricing/quote", { customerKind: "distributor", discountRate: 0.03, lines: [{ productId: ids["5W"], quantity: 20000 }] }),
+      await send(admin, "/api/pricing/quote", { customerKind: "distributor", discountRate: 0.002, lines: [{ productId: ids["5W"], quantity: 20000 }] }),
     );
-    expect(manual).toMatchObject({ discountMode: "manual", discountRate: 0.03, autoDiscountRate: 0.1, total: 20000 * 10670, needsApproval: false, nextTier: null });
+    // 11.000 × 99,8% = 10.978 ≥ giá gốc 10.959 → không cần duyệt.
+    expect(manual).toMatchObject({ discountMode: "manual", discountRate: 0.002, autoDiscountRate: 0.1, total: 20000 * 10978, needsApproval: false, nextTier: null });
     const dealerManual = await data<QuoteResponse>(
       await send(admin, "/api/pricing/quote", { customerKind: "dealer", discountRate: 0.25, lines: [{ productId: ids["5W"], quantity: 10 }] }),
     );
-    // Giá đại lý 13.750 × 75% = 10.313 < giá gốc 10.319 → lỗ.
+    // Giá đại lý 13.750 × 75% = 10.313 < giá gốc 10.959 → lỗ.
     expect(dealerManual).toMatchObject({ discountMode: "manual", autoDiscountRate: 0, total: 103130, needsApproval: true });
-    expect(dealerManual.lines[0]).toMatchObject({ unitPrice: 10313, profit: -6 });
+    expect(dealerManual.lines[0]).toMatchObject({ unitPrice: 10313, profit: -646 });
     const tooMuch = await send(admin, "/api/pricing/quote", { customerKind: "retail", discountRate: 1, lines: [{ productId: ids["5W"], quantity: 1 }] });
     expect(tooMuch.status).toBe(422);
 
@@ -108,6 +112,7 @@ describe("Bảng giá & Chiết khấu (API)", () => {
         productId: 1,
         sku: "LM-5W",
         name: "LED Bulb Trụ 5W",
+        categoryName: "Bóng Trụ",
         unit: "Cái",
         status: "active",
         salePrice: 25000,
@@ -138,7 +143,7 @@ describe("Bảng giá & Chiết khấu (API)", () => {
       const writes: [string, string, unknown][] = [
         [`/api/pricing/products/${ids["5W"]}`, "PUT", { ...SAMPLE[0], distributorPrice: 1 }],
         [`/api/pricing/products/${ids["5W"]}/status`, "PUT", { status: "discontinued" }],
-        ["/api/pricing/settings", "PUT", { operatingCost: 0, shippingCost: 0, boxRatio: 0, includeCarton: false, dealerRatio: 0.5 }],
+        ["/api/pricing/settings", "PUT", { operatingCost: 0, shippingCost: 0, includeCarton: false, dealerRatio: 0.5 }],
         ["/api/pricing/discount-tiers", "PUT", { tiers: [{ minOrderValue: 0, rate: 0.5 }] }],
         ["/api/pricing/products", "POST", { productId: 1, ...SAMPLE[0] }],
       ];
@@ -171,7 +176,7 @@ describe("Bảng giá & Chiết khấu (API)", () => {
     expect(history.items[0]!.changedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
 
     // Đổi tỷ lệ giá đại lý → giá đại lý mọi mẫu ghi lại, có lịch sử.
-    await send(admin, "/api/pricing/settings", { operatingCost: 1746, shippingCost: 1250, boxRatio: 0.6, includeCarton: true, dealerRatio: 0.5 }, "PUT");
+    await send(admin, "/api/pricing/settings", { operatingCost: 1746, shippingCost: 1250, includeCarton: true, dealerRatio: 0.5 }, "PUT");
     const list = await data<PricingProduct[]>(await send(admin, "/api/pricing/products"));
     expect(list.find((row) => row.sku === "LM-10W")!.dealerPrice).toBe(15000);
     const settingsHistory = await data<Page<PriceChange>>(await send(admin, "/api/pricing/history?pageSize=100"));
@@ -198,7 +203,7 @@ describe("Bảng giá & Chiết khấu (API)", () => {
 
   it("không thêm trùng mẫu đã có trong bảng giá và kiểm tra dữ liệu nhập", async () => {
     expect((await send(admin, "/api/pricing/products", { productId: ids["5W"], ...SAMPLE[0] })).status).toBe(409);
-    const bad = await send(admin, "/api/pricing/settings", { operatingCost: -1, shippingCost: 0, boxRatio: 1.5, includeCarton: true, dealerRatio: 0.55 }, "PUT");
+    const bad = await send(admin, "/api/pricing/settings", { operatingCost: -1, shippingCost: 0, includeCarton: true, dealerRatio: 1.5 }, "PUT");
     expect(bad.status).toBe(422);
     const duplicateTier = await send(admin, "/api/pricing/discount-tiers", { tiers: [{ minOrderValue: 0, rate: 0 }, { minOrderValue: 0, rate: 0.1 }] }, "PUT");
     expect(duplicateTier.status).toBe(422);
@@ -229,7 +234,7 @@ describe("Bảng giá & Chiết khấu (API)", () => {
     expect(sheet).toContain("từ 50.000.000 ₫ được 5%");
     expect(workbook).toContain('fullCalcOnLoad="1"');
     // Không có giá vốn: giá gốc 10.319, giá bóng 6.203, giá nhập 5.000.
-    for (const secret of ["10319", "6203", ">5000<"]) expect(sheet).not.toContain(secret);
+    for (const secret of ["10959", "6203", ">5000<"]) expect(sheet).not.toContain(secret);
 
     // Khách lẻ: không có cột giá niêm yết riêng, không ghi mức chiết khấu NPP.
     const retail = await sheetOf(admin, "?customerKind=retail");

@@ -677,8 +677,6 @@ export type PriceProfit = { price: number; profit: number; margin: number | null
 export type PricingCosts = {
   bulbCost: number;
   boxCost: number;
-  /** Vỏ hộp × tỷ lệ vỏ hộp. */
-  boxShare: number;
   cartonCost: number;
   /** Vỏ thùng tính vào giá (0 khi tắt). */
   cartonShare: number;
@@ -695,6 +693,8 @@ export type PricingProduct = {
   productId: number;
   sku: string;
   name: string;
+  /** Tên danh mục sản phẩm (cột Danh mục, xếp bảng theo danh mục rồi theo giá). */
+  categoryName: string;
   unit: string;
   status: ProductStatus;
   /** Giá niêm yết = giá khách lẻ. */
@@ -715,6 +715,7 @@ export type PricingMatrix = {
     productId: number;
     sku: string;
     name: string;
+    categoryName: string;
     distributorPrice: number | null;
     baseCost: number;
     cells: { rate: number; price: number; profit: number; margin: number | null }[];

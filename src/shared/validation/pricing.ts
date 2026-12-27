@@ -28,7 +28,6 @@ export const pricingStatusSchema = z.object({ status: z.enum(PRODUCT_STATUSES, "
 export const pricingSettingsSchema = z.object({
   operatingCost: money,
   shippingCost: money,
-  boxRatio: rate(1, "Tỷ lệ vỏ hộp"),
   includeCarton: z.boolean(),
   dealerRatio: rate(1, "Tỷ lệ giá đại lý"),
 });
