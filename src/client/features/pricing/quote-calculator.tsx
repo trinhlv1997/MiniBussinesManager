@@ -36,7 +36,7 @@ const newLine = (): Line => ({ key: nextKey++, productId: "", quantity: undefine
 
 /**
  * Tính báo giá: chọn loại khách, mẫu, số lượng. Server tính giá, chiết khấu NPP theo giá trị đơn, tổng tiền
- * và cảnh báo bán dưới giá gốc. Nhân viên chỉ thấy "Cần quản lý duyệt", không thấy giá vốn / lợi nhuận.
+ * và cảnh báo bán dưới giá gốc. Quản lý / Nhân viên chỉ thấy "Cần Quản trị duyệt", không thấy giá vốn / lợi nhuận.
  */
 export function QuoteCalculator({ seesCost }: { seesCost: boolean }) {
   const products = usePricingProducts({ status: "active" });
@@ -178,7 +178,7 @@ export function QuoteCalculator({ seesCost }: { seesCost: boolean }) {
                       )}
                       {priced.needsApproval && (
                         <span className="w-full">
-                          <StatusBadge tone="danger">{seesCost ? "Bán dưới giá gốc" : "Cần quản lý duyệt"}</StatusBadge>
+                          <StatusBadge tone="danger">{seesCost ? "Bán dưới giá gốc" : "Cần Quản trị duyệt"}</StatusBadge>
                         </span>
                       )}
                     </div>
@@ -239,8 +239,8 @@ function QuoteSummary({ quote, seesCost }: { quote: QuoteResponse; seesCost: boo
         ) : (
           <Alert variant="destructive">
             <ShieldAlert aria-hidden />
-            <AlertTitle>Cần quản lý duyệt</AlertTitle>
-            <AlertDescription>Báo giá này cần Quản lý duyệt trước khi gửi khách.</AlertDescription>
+            <AlertTitle>Cần Quản trị duyệt</AlertTitle>
+            <AlertDescription>Báo giá này cần Quản trị duyệt trước khi gửi khách.</AlertDescription>
           </Alert>
         ))}
       <dl className="space-y-2 text-sm">

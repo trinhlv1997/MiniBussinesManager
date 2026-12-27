@@ -10,7 +10,7 @@ const MANAGER_TABS = ["cost", "discount", "settings", "history"];
 
 /**
  * Bảng giá & Chiết khấu. Mọi vai trò: Bảng giá (giá bán) và Tính báo giá.
- * Quản trị / Quản lý thêm: Giá vốn & lợi nhuận, Chiết khấu, Thông số chung, Lịch sử (server cũng chặn).
+ * Chỉ Quản trị thêm: Giá vốn & lợi nhuận, Chiết khấu, Thông số chung, Lịch sử (server cũng chặn).
  */
 export default function PricingPage() {
   const params = useListParams();

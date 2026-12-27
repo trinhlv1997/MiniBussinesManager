@@ -39,7 +39,7 @@ const ROLE_MODULES: Record<Role, readonly Module[]> = {
   // "teams" với Quản lý: chỉ xem nhóm mình và thêm / bớt thành viên (services/teams.ts kiểm tra).
   // "employees" với Quản lý: chỉ xem hồ sơ của mình + thành viên nhóm mình (xem seesTeamScope).
   manager: ["strategy", "tasks", "attendance", "teams", "employees", "customers", "leads", "products", "packaging", "pricing", "inventory", "reports"],
-  // "pricing" với Nhân viên: chỉ xem giá bán và tính báo giá (canManagePricing).
+  // "pricing" với Quản lý / Nhân viên: chỉ xem giá bán, xuất bảng giá và tính báo giá (canManagePricing).
   employee: ["strategy", "tasks", "attendance", "customers", "leads", "products", "packaging", "pricing", "inventory"],
 };
 
@@ -106,11 +106,11 @@ const DISTRIBUTOR_PRICE_ROLES: readonly Role[] = ["admin", "manager", "employee"
 export const canSeeDistributorPrice = (role: Role) => DISTRIBUTOR_PRICE_ROLES.includes(role);
 
 /**
- * Bảng giá & Chiết khấu: Quản trị và Quản lý xem giá vốn, lợi nhuận, ma trận chiết khấu, thông số chung,
- * lịch sử và sửa giá. Nhân viên chỉ xem giá bán và tính báo giá; dòng bán lỗ chỉ báo "Cần quản lý duyệt".
- * Server bỏ hẳn các trường giá vốn / lợi nhuận khỏi phản hồi cho Nhân viên (services/pricing.ts).
+ * Bảng giá & Chiết khấu: chỉ Quản trị xem giá vốn, lợi nhuận, ma trận chiết khấu, thông số chung, lịch sử
+ * và sửa giá. Quản lý và Nhân viên chỉ xem giá bán, xuất bảng giá và tính báo giá; dòng bán lỗ chỉ báo
+ * "Cần Quản trị duyệt". Server bỏ hẳn các trường giá vốn / lợi nhuận khỏi phản hồi cho họ (services/pricing.ts).
  */
-export const canManagePricing = (role: Role) => canSeeCostPrice(role) && canManageCatalog(role);
+export const canManagePricing = (role: Role) => role === "admin";
 
 /**
  * Phiếu nhập kho (tạo, sửa nháp, xác nhận, hủy, đảo ngược): chỉ Quản trị và Quản lý, vì đơn giá phiếu nhập

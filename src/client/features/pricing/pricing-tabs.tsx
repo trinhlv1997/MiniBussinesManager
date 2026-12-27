@@ -1,4 +1,4 @@
-import { Ban, FileSpreadsheet, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
+import { Ban, FileSpreadsheet, FileText, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { formatDateTime, formatNumber, formatVnd } from "@shared/format";
@@ -19,6 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useListParams } from "@/hooks/use-list-params";
 import { ApiClientError } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { PriceListDialog } from "@/features/products/price-list-dialog";
 import { ExportPriceSheetDialog } from "./export-price-sheet-dialog";
 import { ProductPricingDialog } from "./product-pricing-dialog";
 import { useDiscountTiers, usePriceHistory, usePricingMatrix, usePricingMutation, usePricingProducts, usePricingSettings } from "./use-pricing";
@@ -72,6 +73,7 @@ export function PriceListTab({ manages }: { manages: boolean }) {
   const [editing, setEditing] = useState<PricingProduct | "new" | null>(null);
   const [toggling, setToggling] = useState<PricingProduct | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [printing, setPrinting] = useState(false);
   const setStatus = usePricingMutation<{ id: number; status: string }>((body) => `/pricing/products/${body.id}/status`);
 
   const settings = usePricingSettings(manages).data;
@@ -88,12 +90,11 @@ export function PriceListTab({ manages }: { manages: boolean }) {
   const columns: Column<PricingProduct>[] = [
     { ...modelColumn, cardTitle: true },
     { key: "unit", header: "ĐVT", className: "whitespace-nowrap", cell: (row) => row.unit },
-    // Chi phí và giá gốc: server chỉ gửi cho Quản trị / Quản lý.
+    // Chi phí và giá gốc: server chỉ gửi cho Quản trị.
     ...(manages
       ? [
           costColumn("bulb", "Giá bóng", (c) => c.bulbCost),
-          costColumn("box", "Vỏ hộp 100%", (c) => c.boxCost),
-          costColumn("boxShare", `Vỏ hộp × ${settings ? formatRate(settings.boxRatio, 0) : "tỷ lệ"}`, (c) => c.boxShare),
+          costColumn("boxShare", "Vỏ hộp", (c) => c.boxShare),
           costColumn("carton", carton ? "Vỏ thùng (tắt)" : "Vỏ thùng", (c) => c.cartonShare, carton ? "text-muted-foreground" : undefined),
           costColumn("ops", "Vận hành", (c) => c.operatingCost),
           costColumn("ship", "Vận chuyển", (c) => c.shippingCost),
@@ -103,7 +104,7 @@ export function PriceListTab({ manages }: { manages: boolean }) {
     { key: "sale", header: "Giá niêm yết", className: nowrap, cell: (row) => formatVnd(row.salePrice) },
     {
       key: "dealer",
-      header: settings ? `Giá đại lý (${formatRate(settings.dealerRatio, 0)})` : "Giá đại lý",
+      header: "Giá đại lý",
       className: nowrap,
       cell: (row) => money(row.dealerPrice ?? row.salePrice),
     },
@@ -166,6 +167,10 @@ export function PriceListTab({ manages }: { manages: boolean }) {
         params={params}
         actions={
           <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setPrinting(true)}>
+              <FileText aria-hidden />
+              Xuất PDF theo danh mục
+            </Button>
             <Button variant="outline" onClick={() => setExporting(true)}>
               <FileSpreadsheet aria-hidden />
               Xuất Excel cho khách
@@ -194,6 +199,7 @@ export function PriceListTab({ manages }: { manages: boolean }) {
         emptyTitle="Chưa có mẫu trong bảng giá"
         emptyDescription={manages ? "Bấm Thêm mẫu để đưa sản phẩm có sẵn vào bảng giá." : "Không có mẫu nào phù hợp."}
       />
+      {printing && <PriceListDialog source="pricing" search={params.get("search") || ""} onClose={() => setPrinting(false)} />}
       {exporting && <ExportPriceSheetDialog search={params.get("search") || undefined} onClose={() => setExporting(false)} />}
       {editing && <ProductPricingDialog product={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
       {toggling && (
@@ -224,17 +230,7 @@ export function CostTab() {
   const columns: Column<PricingProduct>[] = [
     modelColumn,
     { key: "bulb", header: "Giá bóng", className: right, cell: (row) => money(row.costs?.bulbCost) },
-    {
-      key: "box",
-      header: `Vỏ hộp × ${s ? formatRate(s.boxRatio, 0) : "…"}`,
-      className: right,
-      cell: (row) => (
-        <div>
-          <p>{money(row.costs?.boxShare)}</p>
-          <p className="text-xs text-muted-foreground">100%: {money(row.costs?.boxCost)}</p>
-        </div>
-      ),
-    },
+    { key: "box", header: "Vỏ hộp", className: right, cell: (row) => money(row.costs?.boxShare) },
     {
       key: "carton",
       header: s && !s.includeCarton ? "Vỏ thùng (đang tắt)" : "Vỏ thùng",

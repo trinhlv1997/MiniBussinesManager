@@ -393,14 +393,15 @@ const SECTIONS: Section[] = [
       <>
         <p>Giá bán theo loại khách, giá vốn, lợi nhuận và chiết khấu NPP theo giá trị đơn. Giá niêm yết, giá đại lý, giá NPP ở đây cũng chính là giá của sản phẩm khi lập phiếu xuất kho.</p>
         <Bullets>
-          <li><B>Bảng giá:</B> giá niêm yết (khách lẻ), giá đại lý, giá NPP của từng mẫu. Quản trị / Quản lý <B>Thêm mẫu</B> (chọn sản phẩm đã có ở màn Sản phẩm), <B>Sửa giá</B> và <B>Ngừng bán</B> / Bán lại. Giá đại lý không nhập tay: luôn bằng giá niêm yết × tỷ lệ trong Thông số chung.</li>
+          <li><B>Bảng giá:</B> giá niêm yết (khách lẻ), giá đại lý, giá NPP của từng mẫu. Quản trị <B>Thêm mẫu</B> (chọn sản phẩm đã có ở màn Sản phẩm), <B>Sửa giá</B> và <B>Ngừng bán</B> / Bán lại. Giá đại lý không nhập tay: luôn bằng giá niêm yết × tỷ lệ trong Thông số chung.</li>
+          <li><B>Xuất PDF theo danh mục</B> (mọi vai trò): chọn danh mục (hoặc tất cả, nhóm theo danh mục) và kiểu bảng giá (Đầy đủ, NPP, Đại lý, Giá niêm yết), xem trước rồi in hoặc tải PDF. Chỉ có các mẫu đang kinh doanh trong Bảng giá, không có giá vốn.</li>
           <li><B>Xuất Excel cho khách</B> (mọi vai trò): chọn bảng giá NPP / Đại lý / Khách lẻ, % chiết khấu ban đầu và tên khách. File chỉ có giá bán, không có giá vốn. Khách mở file sửa được các ô màu vàng (% chiết khấu chung, % từng dòng, số lượng); giá sau chiết khấu, thành tiền và tổng cộng tự tính lại. Các ô khác được khoá để tránh sửa nhầm giá.</li>
           <li><B>Tính báo giá:</B> chọn loại khách (NPP, Đại lý, Khách lẻ), mẫu và số lượng. Khách NPP tự được chiết khấu theo tiền hàng trước chiết khấu (vd từ 50 triệu được 5%), kèm gợi ý mua thêm bao nhiêu để lên mức kế tiếp. Ô <B>Chiết khấu (%)</B> để trống là dùng mức tự động; nhập % thì dùng % đó thay cho mức tự động, áp cho mọi loại khách. Có thể tick tính VAT.</li>
-          <li><B>Giá vốn & lợi nhuận</B> (Quản trị / Quản lý): giá gốc = giá bóng + vỏ hộp × tỷ lệ vỏ hộp + vỏ thùng (nếu bật) + vận hành + vận chuyển; lợi nhuận và % lợi nhuận ở giá NPP, đại lý, khách lẻ.</li>
-          <li><B>Chiết khấu</B> (Quản trị / Quản lý): sửa các mức chiết khấu NPP; bảng % lợi nhuận của từng mẫu ở mỗi mức (ô đỏ là bán lỗ) và cột <B>chiết khấu tối đa để hoà vốn</B>.</li>
-          <li><B>Thông số chung</B> và <B>Lịch sử</B> (Quản trị / Quản lý): chi phí vận hành, vận chuyển, tỷ lệ vỏ hộp, bật / tắt vỏ thùng, tỷ lệ giá đại lý; mọi lần sửa giá đều ghi ai sửa, lúc nào, giá cũ và giá mới.</li>
+          <li><B>Giá vốn & lợi nhuận</B> (chỉ Quản trị): giá gốc = giá bóng + vỏ hộp × tỷ lệ vỏ hộp + vỏ thùng (nếu bật) + vận hành + vận chuyển; lợi nhuận và % lợi nhuận ở giá NPP, đại lý, khách lẻ.</li>
+          <li><B>Chiết khấu</B> (chỉ Quản trị): sửa các mức chiết khấu NPP; bảng % lợi nhuận của từng mẫu ở mỗi mức (ô đỏ là bán lỗ) và cột <B>chiết khấu tối đa để hoà vốn</B>.</li>
+          <li><B>Thông số chung</B> và <B>Lịch sử</B> (chỉ Quản trị): chi phí vận hành, vận chuyển, tỷ lệ vỏ hộp, bật / tắt vỏ thùng, tỷ lệ giá đại lý; mọi lần sửa giá đều ghi ai sửa, lúc nào, giá cũ và giá mới.</li>
         </Bullets>
-        <Note>Nhân viên chỉ thấy giá bán và tính báo giá. Khi một dòng bán dưới giá gốc, Nhân viên chỉ thấy <B>Cần quản lý duyệt</B>, không thấy giá vốn hay lợi nhuận.</Note>
+        <Note>Chỉ Quản trị có toàn quyền. Quản lý và Nhân viên chỉ xem giá bán, xuất bảng giá và tính báo giá. Khi một dòng bán dưới giá gốc, họ chỉ thấy <B>Cần Quản trị duyệt</B>, không thấy giá vốn hay lợi nhuận.</Note>
       </>
     ),
   },

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { PRICE_LIST_KIND_INFO, priceListKindsFor, type PriceListKind } from "@shared/price-list";
 import type { PriceListItem } from "@shared/types";
 import { AppDialog } from "@/components/common/dialogs";
+import { FilterSelect } from "@/components/common/list-controls";
 import { ErrorState } from "@/components/common/states";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,33 +13,43 @@ import { useSettings } from "@/features/settings/use-settings";
 import { apiRequest } from "@/lib/api";
 import { toQueryString } from "@/lib/resource";
 import { cn } from "@/lib/utils";
-import { PRODUCTS } from "./product-dialogs";
+import { PRODUCTS, categoryOptions, useCategories } from "./product-dialogs";
 import { priceListFileName, priceListPdfBlob } from "./price-list-pdf";
 
+/** Nguồn sản phẩm: mọi sản phẩm đang kinh doanh (màn Sản phẩm) hoặc chỉ các mẫu trong Bảng giá & Chiết khấu. */
+const SOURCES = {
+  products: { key: PRODUCTS.key, path: `${PRODUCTS.path}/price-list` },
+  pricing: { key: "pricing", path: "/pricing/price-list" },
+} as const;
+
 /**
- * Bảng giá PDF: chọn 1 trong 4 kiểu (Đầy đủ / NPP / Đại lý / Giá niêm yết), xem trước ngay trong app rồi in hoặc tải.
- * Lấy sản phẩm đang kinh doanh theo bộ lọc tìm kiếm / danh mục đang chọn ở màn Sản phẩm.
+ * Bảng giá PDF: chọn 1 trong 4 kiểu (Đầy đủ / NPP / Đại lý / Giá niêm yết) và danh mục (hoặc tất cả, nhóm theo
+ * danh mục), xem trước ngay trong app rồi in hoặc tải. Chỉ lấy sản phẩm đang kinh doanh, theo tìm kiếm đang có.
  */
 export function PriceListDialog({
+  source = "products",
   search,
-  categoryId,
-  categoryName,
+  categoryId: initialCategoryId = "",
   onClose,
 }: {
+  source?: keyof typeof SOURCES;
   search: string;
-  categoryId: string;
-  categoryName: string | null;
+  categoryId?: string;
   onClose: () => void;
 }) {
   const { data: me } = useSession();
   const kinds = me ? priceListKindsFor(me.role) : [];
   const [kind, setKind] = useState<PriceListKind>(kinds.includes("full") ? "full" : "dealer");
+  const [categoryId, setCategoryId] = useState(initialCategoryId);
+  const categories = useCategories();
+  const categoryName = categories.data?.find((category) => String(category.id) === categoryId)?.name ?? null;
   const settings = useSettings();
   const frame = useRef<HTMLIFrameElement>(null);
+  const { key, path } = SOURCES[source];
 
   const items = useQuery({
-    queryKey: [PRODUCTS.key, "price-list", search, categoryId],
-    queryFn: () => apiRequest<PriceListItem[]>(`${PRODUCTS.path}/price-list${toQueryString({ search, categoryId })}`),
+    queryKey: [key, "price-list", search, categoryId],
+    queryFn: () => apiRequest<PriceListItem[]>(`${path}${toQueryString({ search, categoryId })}`),
   });
   const scope = [categoryName && `Danh mục: ${categoryName}`, search && `Tìm: “${search}”`].filter(Boolean).join(" · ") || null;
 
@@ -98,6 +109,16 @@ export function PriceListDialog({
         </>
       }
     >
+      <div className="mb-3 flex flex-col gap-1.5 sm:flex-row sm:items-center">
+        <span className="text-sm font-medium">Danh mục</span>
+        <FilterSelect
+          label="Danh mục in trong bảng giá"
+          allLabel="Tất cả danh mục"
+          value={categoryId}
+          options={categoryOptions(categories.data)}
+          onChange={setCategoryId}
+        />
+      </div>
       <div role="radiogroup" aria-label="Kiểu bảng giá" className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
         {kinds.map((option) => (
           <button

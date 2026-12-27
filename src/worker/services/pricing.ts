@@ -20,6 +20,7 @@ import {
 } from "@shared/pricing-calc";
 import type {
   PriceChange,
+  PriceListItem,
   PriceProfit,
   PricingCandidate,
   PricingMatrix,
@@ -36,9 +37,10 @@ import type {
 import { vatAmountOf } from "@shared/vat";
 import { formatDate, formatNumber, vnToday } from "@shared/format";
 import type { PriceExportQuery } from "@shared/validation/pricing";
+import type { PriceListQuery } from "@shared/validation/entities";
 import { priceSheetXlsx } from "../lib/price-sheet";
 import type { Db } from "../../db/client";
-import { adminUsers, priceChanges, pricingDiscountTiers, pricingSettings, productCosts, products } from "../../db/schema";
+import { adminUsers, priceChanges, pricingDiscountTiers, pricingSettings, productCategories, productCosts, products } from "../../db/schema";
 import type { Actor } from "../env";
 import { ApiError } from "../lib/errors";
 import { auditQuery, matchSearch, notFound, pageOffset, runBatch, toPage } from "../lib/db";
@@ -260,7 +262,7 @@ export async function quotePricing(db: Db, actor: Actor, input: QuoteInput): Pro
   };
 }
 
-/* ---------- Ghi (chỉ Quản trị / Quản lý; routes/pricing.ts chặn) ---------- */
+/* ---------- Ghi (chỉ Quản trị; routes/pricing.ts chặn) ---------- */
 
 type HistoryEntry = { scope: "product" | "settings" | "discount"; productId?: number; field: string; oldValue: unknown; newValue: unknown };
 
@@ -424,6 +426,49 @@ const SHEET_TEXT: Record<"distributor" | "dealer" | "retail", { title: string; p
   dealer: { title: "BẢNG GIÁ ĐẠI LÝ", priceLabel: "Giá đại lý", file: "bang-gia-dai-ly" },
   retail: { title: "BẢNG GIÁ BÁN LẺ", priceLabel: "Giá bán lẻ", file: "bang-gia-ban-le" },
 };
+
+/**
+ * Dữ liệu bảng giá PDF (in trên trình duyệt, features/products/price-list-pdf.ts): các mẫu đang kinh doanh trong
+ * Bảng giá, lọc theo danh mục / tìm kiếm, nhóm theo danh mục rồi theo giá. Chỉ giá bán, nên mọi vai trò đều xem được.
+ */
+export async function listPricingPriceList(db: Db, query: PriceListQuery): Promise<PriceListItem[]> {
+  const rows = await db
+    .select({
+      id: products.id,
+      sku: products.sku,
+      name: products.name,
+      unit: products.unit,
+      brand: products.brand,
+      categoryName: productCategories.name,
+      salePrice: products.salePrice,
+      dealerPrice: products.dealerPrice,
+      distributorPrice: products.distributorPrice,
+    })
+    .from(productCosts)
+    .innerJoin(products, eq(products.id, productCosts.productId))
+    .innerJoin(productCategories, eq(productCategories.id, products.categoryId))
+    .where(
+      and(
+        eq(products.status, "active"),
+        query.categoryId ? eq(products.categoryId, query.categoryId) : undefined,
+        query.search ? matchSearch(products.searchText, query.search) : undefined,
+      ),
+    )
+    .limit(500);
+  // SQLite so theo mã byte ("Đ" sau "Z"): xếp danh mục theo chữ cái tiếng Việt, trong danh mục theo giá tăng dần.
+  rows.sort((a, b) => a.categoryName.localeCompare(b.categoryName, "vi") || a.salePrice - b.salePrice || a.sku.localeCompare(b.sku, "vi", { numeric: true }));
+  return rows.map((row) => ({
+    id: row.id,
+    sku: row.sku,
+    name: row.name,
+    unit: row.unit,
+    brand: row.brand,
+    categoryName: row.categoryName,
+    retailPrice: row.salePrice,
+    dealerPrice: listPriceFor("dealer", row),
+    distributorPrice: listPriceFor("distributor", row),
+  }));
+}
 
 export async function exportPriceSheet(db: Db, query: PriceExportQuery) {
   const filters = [eq(products.status, "active"), query.search ? matchSearch(products.searchText, query.search) : undefined].filter(

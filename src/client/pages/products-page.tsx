@@ -218,7 +218,6 @@ export default function ProductsPage() {
         <PriceListDialog
           search={filters.search}
           categoryId={filters.categoryId}
-          categoryName={categories.data?.find((category) => String(category.id) === filters.categoryId)?.name ?? null}
           onClose={() => setPriceListOpen(false)}
         />
       )}

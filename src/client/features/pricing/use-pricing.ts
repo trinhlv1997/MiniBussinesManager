@@ -19,7 +19,7 @@ export function usePricingProducts(params: { search?: string; status?: string } 
 export const useDiscountTiers = () =>
   useQuery({ queryKey: [PRICING_KEY, "tiers"], queryFn: () => apiRequest<DiscountTier[]>("/pricing/discount-tiers") });
 
-/** Chỉ Quản trị / Quản lý đọc được (Nhân viên bị 403), nên truyền `enabled = false` cho Nhân viên. */
+/** Chỉ Quản trị đọc được (Quản lý / Nhân viên bị 403), nên truyền `enabled = false` cho họ. */
 export const usePricingSettings = (enabled = true) =>
   useQuery({ queryKey: [PRICING_KEY, "settings"], queryFn: () => apiRequest<PricingSettings>("/pricing/settings"), enabled });
 

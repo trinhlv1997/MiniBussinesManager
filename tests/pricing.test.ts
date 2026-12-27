@@ -10,6 +10,7 @@ type Page<T> = { items: T[]; pagination: { total: number } };
 
 let admin = "";
 let staff = "";
+let manager = "";
 const ids: Record<string, number> = {};
 
 const data = async <T>(response: Response) => ((await response.json()) as { data: T }).data;
@@ -38,6 +39,8 @@ beforeEach(async () => {
   }
   await send(admin, "/api/users", { username: "nv.ban", displayName: "Nhân viên bán hàng", password: PASSWORD, role: "employee" });
   staff = sessionCookie(await api("/api/auth/login", { body: { username: "nv.ban", password: PASSWORD } }));
+  await send(admin, "/api/users", { username: "ql.ban", displayName: "Quản lý bán hàng", password: PASSWORD, role: "manager" });
+  manager = sessionCookie(await api("/api/auth/login", { body: { username: "ql.ban", password: PASSWORD } }));
 });
 
 describe("Bảng giá & Chiết khấu (API)", () => {
@@ -95,51 +98,53 @@ describe("Bảng giá & Chiết khấu (API)", () => {
     expect(retail).toMatchObject({ discountRate: 0, total: 50000, vatRate: 8, vatAmount: 4000, grandTotal: 54000 });
   });
 
-  it("Nhân viên chỉ xem giá bán và tính báo giá, không nhận được giá vốn, bán lỗ chỉ báo cần duyệt", async () => {
-    const listResponse = await send(staff, "/api/pricing/products");
-    expect(listResponse.status).toBe(200);
-    const listText = await listResponse.text();
-    expect(listText).not.toMatch(COST_KEYS);
-    expect(JSON.parse(listText).data[0]).toEqual({
-      productId: 1,
-      sku: "LM-5W",
-      name: "LED Bulb Trụ 5W",
-      unit: "Cái",
-      status: "active",
-      salePrice: 25000,
-      dealerPrice: 13750,
-      distributorPrice: 11000,
-      tierPrices: [
-        { rate: 0.05, price: 10450 },
-        { rate: 0.1, price: 9900 },
-        { rate: 0.12, price: 9680 },
-      ],
-    });
+  it("Quản lý và Nhân viên chỉ xem giá bán và tính báo giá, không nhận được giá vốn, bán lỗ chỉ báo cần duyệt", async () => {
+    for (const viewer of [staff, manager]) {
+      const listResponse = await send(viewer, "/api/pricing/products");
+      expect(listResponse.status).toBe(200);
+      const listText = await listResponse.text();
+      expect(listText).not.toMatch(COST_KEYS);
+      expect(JSON.parse(listText).data[0]).toEqual({
+        productId: 1,
+        sku: "LM-5W",
+        name: "LED Bulb Trụ 5W",
+        unit: "Cái",
+        status: "active",
+        salePrice: 25000,
+        dealerPrice: 13750,
+        distributorPrice: 11000,
+        tierPrices: [
+          { rate: 0.05, price: 10450 },
+          { rate: 0.1, price: 9900 },
+          { rate: 0.12, price: 9680 },
+        ],
+      });
 
-    const quoteResponse = await send(staff, "/api/pricing/quote", { customerKind: "distributor", lines: [{ productId: ids["5W"], quantity: 20000 }] });
-    expect(quoteResponse.status).toBe(200);
-    const quoteText = await quoteResponse.text();
-    expect(quoteText).not.toMatch(COST_KEYS);
-    expect(JSON.parse(quoteText).data).toMatchObject({ needsApproval: true, lines: [{ unitPrice: 9900, needsApproval: true }] });
-    // Nhân viên cũng nhập được % chiết khấu; bán lỗ vẫn chỉ báo cần duyệt, không lộ giá vốn.
-    const staffManual = await send(staff, "/api/pricing/quote", { customerKind: "retail", discountRate: 0.6, lines: [{ productId: ids["5W"], quantity: 1 }] });
-    const staffManualText = await staffManual.text();
-    expect(staffManualText).not.toMatch(COST_KEYS);
-    expect(JSON.parse(staffManualText).data).toMatchObject({ discountMode: "manual", total: 10000, needsApproval: true });
+      const quoteResponse = await send(viewer, "/api/pricing/quote", { customerKind: "distributor", lines: [{ productId: ids["5W"], quantity: 20000 }] });
+      expect(quoteResponse.status).toBe(200);
+      const quoteText = await quoteResponse.text();
+      expect(quoteText).not.toMatch(COST_KEYS);
+      expect(JSON.parse(quoteText).data).toMatchObject({ needsApproval: true, lines: [{ unitPrice: 9900, needsApproval: true }] });
+      // Nhân viên cũng nhập được % chiết khấu; bán lỗ vẫn chỉ báo cần duyệt, không lộ giá vốn.
+      const staffManual = await send(viewer, "/api/pricing/quote", { customerKind: "retail", discountRate: 0.6, lines: [{ productId: ids["5W"], quantity: 1 }] });
+      const staffManualText = await staffManual.text();
+      expect(staffManualText).not.toMatch(COST_KEYS);
+      expect(JSON.parse(staffManualText).data).toMatchObject({ discountMode: "manual", total: 10000, needsApproval: true });
 
-    expect((await send(staff, "/api/pricing/discount-tiers")).status).toBe(200);
-    for (const path of ["/api/pricing/matrix", "/api/pricing/settings", "/api/pricing/history", "/api/pricing/candidates"]) {
-      expect((await send(staff, path)).status, path).toBe(403);
-    }
-    const writes: [string, string, unknown][] = [
-      [`/api/pricing/products/${ids["5W"]}`, "PUT", { ...SAMPLE[0], distributorPrice: 1 }],
-      [`/api/pricing/products/${ids["5W"]}/status`, "PUT", { status: "discontinued" }],
-      ["/api/pricing/settings", "PUT", { operatingCost: 0, shippingCost: 0, boxRatio: 0, includeCarton: false, dealerRatio: 0.5 }],
-      ["/api/pricing/discount-tiers", "PUT", { tiers: [{ minOrderValue: 0, rate: 0.5 }] }],
-      ["/api/pricing/products", "POST", { productId: 1, ...SAMPLE[0] }],
-    ];
-    for (const [path, method, body] of writes) {
-      expect((await send(staff, path, body, method)).status, `${method} ${path}`).toBe(403);
+      expect((await send(viewer, "/api/pricing/discount-tiers")).status).toBe(200);
+      for (const path of ["/api/pricing/matrix", "/api/pricing/settings", "/api/pricing/history", "/api/pricing/candidates"]) {
+        expect((await send(viewer, path)).status, path).toBe(403);
+      }
+      const writes: [string, string, unknown][] = [
+        [`/api/pricing/products/${ids["5W"]}`, "PUT", { ...SAMPLE[0], distributorPrice: 1 }],
+        [`/api/pricing/products/${ids["5W"]}/status`, "PUT", { status: "discontinued" }],
+        ["/api/pricing/settings", "PUT", { operatingCost: 0, shippingCost: 0, boxRatio: 0, includeCarton: false, dealerRatio: 0.5 }],
+        ["/api/pricing/discount-tiers", "PUT", { tiers: [{ minOrderValue: 0, rate: 0.5 }] }],
+        ["/api/pricing/products", "POST", { productId: 1, ...SAMPLE[0] }],
+      ];
+      for (const [path, method, body] of writes) {
+        expect((await send(viewer, path, body, method)).status, `${method} ${path}`).toBe(403);
+      }
     }
     // Không đi vòng qua API Sản phẩm để đọc giá vốn.
     expect(await (await send(staff, `/api/products/${ids["5W"]}`)).text()).not.toMatch(/"costPrice":\d/);
@@ -240,5 +245,32 @@ describe("Bảng giá & Chiết khấu (API)", () => {
     expect(filtered.sheet).not.toContain("LED Bulb Trụ 5W");
 
     expect((await send(admin, "/api/pricing/export?discountRate=1")).status).toBe(422);
+  });
+
+  it("bảng giá PDF theo danh mục: mẫu đang bán trong Bảng giá, nhóm theo danh mục, chỉ giá bán, mọi vai trò", async () => {
+    type Item = { sku: string; categoryName: string; retailPrice: number; dealerPrice: number; distributorPrice: number | null };
+    await env.DB.prepare("INSERT INTO product_categories (id, code, name) VALUES (2, 'DEN-AM-TRAN', 'Đèn âm trần')").run();
+    await env.DB.prepare(
+      "INSERT INTO products (id, sku, name, category_id, unit, cost_price, sale_price, search_text) VALUES (20, 'AT-9', 'Âm trần 9W', 2, 'Cái', 5000, 50000, 'at-9 am tran 9w')",
+    ).run();
+    // Sản phẩm chưa có trong Bảng giá thì không in.
+    await env.DB.prepare(
+      "INSERT INTO products (id, sku, name, category_id, unit, cost_price, sale_price, search_text) VALUES (21, 'AT-12', 'Âm trần 12W', 2, 'Cái', 5000, 60000, 'at-12 am tran 12w')",
+    ).run();
+    expect((await send(admin, "/api/pricing/products", { productId: 20, salePrice: 50000, distributorPrice: 27500, bulbCost: 10000, boxCost: 0, cartonCost: 0 })).status).toBe(201);
+    await send(admin, `/api/pricing/products/${ids["60W"]}/status`, { status: "discontinued" }, "PUT");
+
+    for (const viewer of [staff, manager]) {
+      const response = await send(viewer, "/api/pricing/price-list");
+      expect(response.status).toBe(200);
+      const text = await response.text();
+      expect(text).not.toMatch(COST_KEYS);
+      const items = JSON.parse(text).data as Item[];
+      // "Bóng Trụ" trước "Đèn âm trần"; trong danh mục xếp theo giá; mẫu ngừng bán bị bỏ.
+      expect(items.map((item) => item.sku)).toEqual(["LM-5W", "LM-10W", "LM-15W", "LM-20W", "LM-30W", "LM-40W", "LM-50W", "AT-9"]);
+      expect(items[0]).toMatchObject({ categoryName: "Bóng Trụ", retailPrice: 25000, dealerPrice: 13750, distributorPrice: 11000 });
+    }
+    const one = await data<Item[]>(await send(staff, "/api/pricing/price-list?categoryId=2"));
+    expect(one).toEqual([expect.objectContaining({ sku: "AT-9", categoryName: "Đèn âm trần", dealerPrice: 27500, distributorPrice: 27500 })]);
   });
 });
