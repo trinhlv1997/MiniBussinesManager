@@ -138,7 +138,7 @@ export function CompanySettingsForm({ settings }: { settings: CompanySettings })
                     id={id}
                     aria-invalid={invalid}
                     value={field.value}
-                    onChange={field.onChange}
+                    onChange={(next) => field.onChange(next ?? null)}
                   />
                 )}
               </Field>
@@ -179,7 +179,7 @@ export function CompanySettingsForm({ settings }: { settings: CompanySettings })
             name="leadFollowUpDays"
             render={({ field }) => (
               <Field label="Cảnh báo sau (ngày)" error={errors.leadFollowUpDays} hint="Ví dụ 2: gọi ngày 1 thì ngày 3 báo cần xử lý">
-                {({ id, invalid }) => <NumberInput id={id} aria-invalid={invalid} value={field.value} onChange={field.onChange} />}
+                {({ id, invalid }) => <NumberInput id={id} aria-invalid={invalid} value={field.value} onChange={(next) => field.onChange(next ?? null)} />}
               </Field>
             )}
           />

@@ -290,8 +290,8 @@ export function DocumentFormDialog({
                       aria-label={`Số lượng dòng ${index + 1}`}
                       placeholder={isAdjust ? "+5 hoặc -5" : "Số lượng"}
                       allowNegative={isAdjust}
-                      value={input.value as number | undefined}
-                      onChange={input.onChange}
+                      value={input.value as number | null | undefined}
+                      onChange={(next) => input.onChange(next ?? null)}
                     />
                   )}
                 />
@@ -306,7 +306,7 @@ export function DocumentFormDialog({
                         aria-label={`Đơn giá dòng ${index + 1}`}
                         placeholder={line?.defaultPrice === undefined ? "Đơn giá" : formatNumber(line.defaultPrice)}
                         value={input.value}
-                        onChange={(value) => (isExport ? changePrice(index, value) : input.onChange(value))}
+                        onChange={(value) => (isExport ? changePrice(index, value) : input.onChange(value ?? null))}
                       />
                     )}
                   />

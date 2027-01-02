@@ -1,5 +1,5 @@
 import { ImagePlus, X } from "lucide-react";
-import { useId, useState, type ComponentProps, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
   Controller,
   type Control,
@@ -112,16 +112,21 @@ export function DateField<T extends FieldValues>({ control, name, label, hint }:
   );
 }
 
-function parseWhole(text: string, allowNegative: boolean): number | undefined {
-  const digits = text.replace(/\D/g, "");
-  if (!digits) return undefined;
-  const value = Number(digits);
-  return allowNegative && text.trim().startsWith("-") ? -value : value;
-}
+/** Số chữ số (bỏ dấu chấm nghìn, dấu trừ) đứng trước vị trí con trỏ. */
+const digitsBefore = (text: string, position: number) => text.slice(0, position).replace(/\D/g, "").length;
 
+/**
+ * Ô nhập số nguyên có dấu chấm nghìn ("1.250.000"), dùng bàn phím số trên điện thoại.
+ * - Xoá hết thì trả về undefined (ô trống); các Field nối với react-hook-form đổi thành null,
+ *   vì react-hook-form coi undefined là "chưa có giá trị" và hiện lại giá trị ban đầu.
+ * - Giữ con trỏ đúng chỗ sau khi định dạng lại, để sửa giữa số không bị nhảy về cuối.
+ * - Xoá vào dấu chấm nghìn thì xoá luôn chữ số cạnh nó (thay vì không có gì xảy ra).
+ * - Ô cho phép số âm nhận được dấu "-" gõ trước.
+ */
 export function NumberInput({
   value,
   onChange,
+  onFocus,
   allowNegative = false,
   ...props
 }: Omit<ComponentProps<typeof Input>, "value" | "onChange"> & {
@@ -129,17 +134,59 @@ export function NumberInput({
   onChange: (value: number | undefined) => void;
   allowNegative?: boolean;
 }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const caret = useRef<number | null>(null);
+  const [minusOnly, setMinusOnly] = useState(false);
   const text =
     value === null || value === undefined
-      ? ""
+      ? minusOnly ? "-" : ""
       : `${value < 0 ? "-" : ""}${formatNumber(Math.abs(value))}`;
+
+  useLayoutEffect(() => {
+    const input = ref.current;
+    const wanted = caret.current;
+    caret.current = null;
+    if (!input || wanted === null || document.activeElement !== input) return;
+    let position = input.value.startsWith("-") ? 1 : 0;
+    for (let seen = 0; position < input.value.length && seen < wanted; position += 1) {
+      if (/\d/.test(input.value[position]!)) seen += 1;
+    }
+    input.setSelectionRange(position, position);
+  });
+
   return (
     <Input
+      ref={ref}
       inputMode={allowNegative ? "text" : "numeric"}
       autoComplete="off"
       className="tabular-nums"
       value={text}
-      onChange={(event) => onChange(parseWhole(event.target.value, allowNegative))}
+      onFocus={(event) => {
+        // Ô đang là 0 thì chọn sẵn, gõ số mới thay luôn.
+        if (value === 0) event.target.select();
+        onFocus?.(event);
+      }}
+      onChange={(event) => {
+        const raw = event.target.value;
+        const negative = allowNegative && raw.trim().startsWith("-");
+        let before = digitsBefore(raw, event.target.selectionStart ?? raw.length);
+        let digits = raw.replace(/\D/g, "");
+        // Chỉ xoá mất dấu chấm nghìn: xoá chữ số cạnh nó.
+        if (digits === text.replace(/\D/g, "") && raw.length < text.length) {
+          const kind = (event.nativeEvent as InputEvent).inputType;
+          if (kind === "deleteContentBackward" && before > 0) {
+            digits = digits.slice(0, before - 1) + digits.slice(before);
+            before -= 1;
+          } else if (kind === "deleteContentForward") {
+            digits = digits.slice(0, before) + digits.slice(before + 1);
+          }
+        }
+        caret.current = before;
+        setMinusOnly(negative && !digits);
+        if (!digits) return onChange(undefined);
+        const number = Number(digits);
+        onChange(negative ? -number : number);
+      }}
       {...props}
     />
   );
@@ -201,7 +248,7 @@ export function NumberField<T extends FieldValues>({
               aria-invalid={invalid}
               placeholder={placeholder}
               value={field.value}
-              onChange={field.onChange}
+              onChange={(next) => field.onChange(next ?? null)}
               onBlur={field.onBlur}
             />
           )}
