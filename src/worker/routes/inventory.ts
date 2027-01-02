@@ -5,6 +5,7 @@ import {
   exportSchema,
   importSchema,
   reverseSchema,
+  shippedSchema,
   transactionListQuery,
 } from "@shared/validation/inventory";
 import { createDb } from "../../db/client";
@@ -21,6 +22,7 @@ import {
   getTransaction,
   listTransactions,
   reverseTransaction,
+  setShipped,
   toDocument,
   updateDraft,
 } from "../services/inventory";
@@ -94,6 +96,11 @@ export const inventoryRoutes = new Hono<AppEnv>()
     const { reason } = await parseJson(c, reverseSchema);
     const { db, actor } = context(c);
     return sendDocument(c, reverseTransaction(db, actor, parseId(c), reason), 201);
+  })
+  .post("/transactions/:id{[0-9]+}/shipped", async (c) => {
+    const { shipped } = await parseJson(c, shippedSchema);
+    const { db, actor } = context(c);
+    return sendDocument(c, setShipped(db, actor, parseId(c), shipped));
   })
   .post("/import", async (c) => {
     const input = await importInput(c);

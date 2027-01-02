@@ -1,5 +1,5 @@
-import { type SQL, aliasedTable, and, count, eq, exists, gte, inArray, lte, sql } from "drizzle-orm";
-import { formatDate, vnToday } from "@shared/format";
+import { type SQL, aliasedTable, and, count, eq, exists, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import { formatDate, formatDateTime, vnToday } from "@shared/format";
 import { TRANSACTION_STATUS_LABELS, TRANSACTION_TYPE_LABELS, type CustomerTier, type TransactionType } from "@shared/labels";
 import { canDeleteConfirmedExport, canSeeDistributorPrice, seesAllCustomers, seesTeamScope } from "@shared/permissions";
 import { type DiscountType, resolveDiscount } from "@shared/discount";
@@ -17,6 +17,7 @@ import {
   customers,
   employees,
   inventoryBalances,
+  inventoryShipments as shipments,
   inventoryTransactionItems as items,
   inventoryTransactions as transactions,
   products,
@@ -98,6 +99,8 @@ const summaryColumns = {
   vatRate: transactions.vatRate,
   vatAmount: sql<number>`${vatAmountSql(netSql)}`,
   grandTotal: sql<number>`${netSql} + ${vatAmountSql(netSql)}`,
+  shippedAt: shipments.shippedAt,
+  shippedBy: shipments.shippedBy,
 };
 
 const insufficientStock = (detail?: string) =>
@@ -557,6 +560,11 @@ export async function listTransactions(db: Db, query: TransactionListQuery) {
     query.to ? lte(transactions.transactionDate, query.to) : undefined,
     query.customerId ? eq(transactions.customerId, query.customerId) : undefined,
     query.employeeId ? eq(transactions.employeeId, query.employeeId) : undefined,
+    query.shipped === "1" ? isNotNull(shipments.transactionId) : undefined,
+    // "Chưa gửi" chỉ có nghĩa với phiếu xuất đã xác nhận (nháp / đã hủy thì không gửi hàng).
+    query.shipped === "0"
+      ? and(eq(transactions.type, "export"), eq(transactions.status, "confirmed"), isNull(shipments.transactionId))
+      : undefined,
     query.search ? searchDocuments(query.search) : undefined,
     query.productId
       ? exists(
@@ -574,6 +582,7 @@ export async function listTransactions(db: Db, query: TransactionListQuery) {
       .from(transactions)
       .leftJoin(customers, eq(customers.id, transactions.customerId))
       .leftJoin(employees, eq(employees.id, transactions.employeeId))
+      .leftJoin(shipments, eq(shipments.transactionId, transactions.id))
       .where(where),
     db
       .select(summaryColumns)
@@ -581,6 +590,7 @@ export async function listTransactions(db: Db, query: TransactionListQuery) {
       .leftJoin(items, eq(items.transactionId, transactions.id))
       .leftJoin(customers, eq(customers.id, transactions.customerId))
       .leftJoin(employees, eq(employees.id, transactions.employeeId))
+      .leftJoin(shipments, eq(shipments.transactionId, transactions.id))
       .where(where)
       .groupBy(transactions.id)
       .orderBy(sql`${transactions.transactionDate} ${order}`, sql`${transactions.id} ${order}`)
@@ -600,6 +610,7 @@ export async function getTransaction(db: Db, id: number): Promise<InventoryTrans
       .leftJoin(items, eq(items.transactionId, transactions.id))
       .leftJoin(customers, eq(customers.id, transactions.customerId))
       .leftJoin(employees, eq(employees.id, transactions.employeeId))
+      .leftJoin(shipments, eq(shipments.transactionId, transactions.id))
       .where(eq(transactions.id, id))
       .groupBy(transactions.id),
     db
@@ -649,10 +660,35 @@ export async function getTransaction(db: Db, id: number): Promise<InventoryTrans
   };
 }
 
+/**
+ * Đánh dấu phiếu xuất đã đóng gói gửi đi (hoặc bỏ đánh dấu khi lỡ tay). Chỉ phiếu XUẤT đã xác nhận:
+ * phiếu nháp chưa trừ kho nên chưa được gửi. Bảng riêng nên không đụng tới phiếu đã khoá.
+ */
+export async function setShipped(db: Db, actor: Actor, id: number, shipped: boolean) {
+  const document = await getTransaction(db, id);
+  if (document.type !== "export" || document.status !== "confirmed") {
+    throw new ApiError(409, "NOT_SHIPPABLE", "Chỉ đánh dấu đã gửi cho phiếu xuất kho đã xác nhận");
+  }
+  if (shipped === (document.shippedAt !== null)) return document;
+  await runBatch(db, [
+    shipped
+      ? db.insert(shipments).values({ transactionId: id, shippedBy: actor.id }).onConflictDoNothing()
+      : db.delete(shipments).where(eq(shipments.transactionId, id)),
+    auditQuery(db, actor.id, shipped ? "inventory.ship" : "inventory.unship", "inventory_transaction", String(id), {
+      code: document.code,
+    }),
+  ]);
+  return getTransaction(db, id);
+}
+
 export const TRANSACTION_EXPORT: ExportColumn<InventoryTransaction>[] = [
   { header: "Mã phiếu", value: (row) => row.code },
   { header: "Loại phiếu", value: (row) => TRANSACTION_TYPE_LABELS[row.type] },
   { header: "Trạng thái", value: (row) => TRANSACTION_STATUS_LABELS[row.status] },
+  {
+    header: "Đã gửi hàng",
+    value: (row) => (row.type !== "export" || row.status !== "confirmed" ? null : row.shippedAt ? formatDateTime(row.shippedAt) : "Chưa gửi"),
+  },
   { header: "Ngày", value: (row) => formatDate(row.transactionDate) },
   { header: "Số dòng", value: (row) => row.lineCount },
   { header: "Tổng số lượng", value: (row) => row.totalQuantity },

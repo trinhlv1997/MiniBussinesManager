@@ -451,14 +451,13 @@ export function SettingsTab() {
   return <SettingsForm settings={settings.data} />;
 }
 
-type SettingsDraft = { operatingCost?: number; shippingCost?: number; includeCarton: boolean; dealerPercent?: number };
+type SettingsDraft = { operatingCost?: number; shippingCost?: number; includeCarton: boolean };
 
 function SettingsForm({ settings }: { settings: PricingSettings }) {
   const [draft, setDraft] = useState<SettingsDraft>({
     operatingCost: settings.operatingCost,
     shippingCost: settings.shippingCost,
     includeCarton: settings.includeCarton,
-    dealerPercent: rateToPercent(settings.dealerRatio),
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const save = usePricingMutation<PricingSettings>(() => "/pricing/settings");
@@ -466,7 +465,7 @@ function SettingsForm({ settings }: { settings: PricingSettings }) {
 
   const submit = () => {
     const missing: Record<string, string> = {};
-    for (const key of ["operatingCost", "shippingCost", "dealerPercent"] as const) if (draft[key] === undefined) missing[key] = "Vui lòng nhập";
+    for (const key of ["operatingCost", "shippingCost"] as const) if (draft[key] === undefined) missing[key] = "Vui lòng nhập";
     setErrors(missing);
     if (Object.keys(missing).length) return;
     save.mutate(
@@ -474,7 +473,6 @@ function SettingsForm({ settings }: { settings: PricingSettings }) {
         operatingCost: draft.operatingCost!,
         shippingCost: draft.shippingCost!,
         includeCarton: draft.includeCarton,
-        dealerRatio: percentToRate(draft.dealerPercent!),
       },
       {
         onSuccess: () => toast.success("Đã lưu thông số chung"),
@@ -483,7 +481,6 @@ function SettingsForm({ settings }: { settings: PricingSettings }) {
           setErrors({
             operatingCost: fields.operatingCost ?? "",
             shippingCost: fields.shippingCost ?? "",
-            dealerPercent: fields.dealerRatio ?? "",
           });
           toast.error(failure.message);
         },
@@ -503,13 +500,12 @@ function SettingsForm({ settings }: { settings: PricingSettings }) {
     <Card className="max-w-3xl">
       <CardHeader>
         <CardTitle className="text-base">Thông số chung</CardTitle>
-        <p className="text-sm text-muted-foreground">Áp cho mọi mẫu. Đổi tỷ lệ giá đại lý sẽ tính lại giá đại lý của các mẫu trong bảng giá (phiếu xuất kho dùng giá này). Mọi thay đổi đều lưu lịch sử.</p>
+        <p className="text-sm text-muted-foreground">Áp cho mọi mẫu. Giá đại lý nhập tay ở từng mẫu (Sửa giá). Mọi thay đổi đều lưu lịch sử.</p>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           {field("operatingCost", "Chi phí vận hành (₫/bóng)", "Cộng vào giá gốc mỗi bóng", <NumberInput aria-label="Chi phí vận hành" value={draft.operatingCost} onChange={(operatingCost) => set({ operatingCost })} />)}
           {field("shippingCost", "Chi phí vận chuyển (₫/bóng)", "Cộng vào giá gốc mỗi bóng", <NumberInput aria-label="Chi phí vận chuyển" value={draft.shippingCost} onChange={(shippingCost) => set({ shippingCost })} />)}
-          {field("dealerPercent", "Giá đại lý (% giá niêm yết)", "Giá đại lý = giá niêm yết × tỷ lệ này", <PercentInput aria-label="Tỷ lệ giá đại lý" value={draft.dealerPercent} onChange={(dealerPercent) => set({ dealerPercent })} />)}
         </div>
         <div className="flex items-start gap-2.5 rounded-lg border p-3">
           <input id="include-carton" type="checkbox" className="mt-0.5 size-4 accent-primary" checked={draft.includeCarton} onChange={(event) => set({ includeCarton: event.target.checked })} />

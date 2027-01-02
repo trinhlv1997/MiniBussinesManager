@@ -230,6 +230,9 @@ export type InventoryTransaction = {
   vatAmount: number | null;
   /** Tổng thanh toán = tiền hàng − chiết khấu + VAT; null khi bị ẩn như totalAmount. */
   grandTotal: number | null;
+  /** Phiếu xuất đã đóng gói gửi đi: thời điểm đánh dấu (null = chưa gửi) và người đánh dấu. */
+  shippedAt: string | null;
+  shippedBy: number | null;
 };
 
 export type InventoryLine = {
@@ -707,7 +710,7 @@ export type PricingProduct = {
   costs?: PricingCosts;
 };
 
-export type PricingCandidate = { id: number; sku: string; name: string; salePrice: number; distributorPrice: number | null };
+export type PricingCandidate = { id: number; sku: string; name: string; salePrice: number; distributorPrice: number | null; dealerPrice: number | null };
 
 export type PricingMatrix = {
   rates: number[];

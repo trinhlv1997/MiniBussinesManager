@@ -30,6 +30,12 @@ import { categoryOptions, useCategories } from "@/features/products/product-dial
 import { useListParams } from "@/hooks/use-list-params";
 import { toQueryString, useResourceList } from "@/lib/resource";
 import { useUserNames } from "@/features/users/use-user-names";
+import { ShippedToggle, canMarkShipped } from "@/features/inventory/shipped-toggle";
+
+const SHIPPED_OPTIONS = [
+  { value: "0", label: "Chưa gửi hàng" },
+  { value: "1", label: "Đã gửi hàng" },
+];
 
 const stockColumns: Column<Product>[] = [
   {
@@ -269,6 +275,7 @@ function ExportTab() {
   const filters = {
     search: params.get("search"),
     status: params.get("status"),
+    shipped: params.get("shipped"),
     from: params.get("from"),
     to: params.get("to"),
   };
@@ -346,6 +353,11 @@ function ExportTab() {
       ),
     },
     { key: "status", header: "Trạng thái", cell: (row) => <DocumentStatusBadge status={row.status} /> },
+    {
+      key: "shipped",
+      header: "Gửi hàng",
+      cell: (row) => (canMarkShipped(row) ? <ShippedToggle row={row} /> : <span className="text-muted-foreground">—</span>),
+    },
   ];
 
   return (
@@ -362,6 +374,13 @@ function ExportTab() {
           value={filters.status}
           options={optionsFrom(TRANSACTION_STATUS_LABELS)}
           onChange={(status) => params.update({ status })}
+        />
+        <FilterSelect
+          label="Lọc theo gửi hàng"
+          allLabel="Gửi hàng: tất cả"
+          value={filters.shipped}
+          options={SHIPPED_OPTIONS}
+          onChange={(shipped) => params.update({ shipped })}
         />
         <div className="w-full sm:w-40">
           <DatePicker label="Từ ngày" placeholder="Từ ngày" value={filters.from} onChange={(from) => params.update({ from })} />

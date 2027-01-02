@@ -55,6 +55,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   "inventory.delete": "Xoá phiếu nháp",
   "inventory.delete_confirmed": "Xoá phiếu xuất đã xác nhận (hoàn kho)",
   "inventory.reverse": "Đảo ngược phiếu kho",
+  "inventory.ship": "Đánh dấu phiếu xuất đã gửi hàng",
+  "inventory.unship": "Bỏ đánh dấu đã gửi hàng",
   // Sửa dữ liệu trực tiếp trên DB theo yêu cầu (vd áp VAT cho phiếu đã xác nhận trước khi có tính năng VAT).
   "inventory.vat_backfill": "Bổ sung thuế VAT cho phiếu",
   "settings.update": "Sửa thông tin công ty",

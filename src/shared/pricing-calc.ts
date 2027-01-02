@@ -5,7 +5,7 @@
  *
  *   Giá gốc        = giá bóng + vỏ hộp + vỏ thùng (nếu bật) + vận hành + vận chuyển
  *   Giá khách lẻ   = giá niêm yết
- *   Giá đại lý     = giá niêm yết × tỷ lệ giá đại lý
+ *   Giá đại lý     = nhập tay từng mẫu (không còn tính theo tỷ lệ)
  *   Giá NPP sau CK = giá NPP × (1 − chiết khấu)
  *   Lợi nhuận/bóng = giá bán thực tế (sau chiết khấu) − giá gốc
  *   % lợi nhuận    = lợi nhuận / giá gốc
@@ -21,15 +21,12 @@ export type PricingSettings = {
   shippingCost: number;
   /** Có cộng vỏ thùng vào giá gốc không. */
   includeCarton: boolean;
-  /** Giá đại lý = giá niêm yết × tỷ lệ này, 0..1 (0.55 = 55%). */
-  dealerRatio: number;
 };
 
 export const DEFAULT_PRICING_SETTINGS: PricingSettings = {
   operatingCost: 1746,
   shippingCost: 1250,
   includeCarton: true,
-  dealerRatio: 0.55,
 };
 
 /** Mức chiết khấu NPP: đơn (tiền hàng trước chiết khấu) từ `minOrderValue` trở lên được `rate`. */
@@ -72,8 +69,6 @@ export function baseCost(inputs: CostInputs, settings: PricingSettings): number 
       settings.shippingCost,
   );
 }
-
-export const dealerPriceOf = (listPrice: number, settings: Pick<PricingSettings, "dealerRatio">) => money(listPrice * settings.dealerRatio);
 
 /** Giá sau chiết khấu, làm tròn đến đồng. */
 export const discountedPrice = (price: number, rate: number) => money(price * (1 - rate));

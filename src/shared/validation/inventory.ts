@@ -144,7 +144,12 @@ export const transactionListQuery = z.object({
   productId: queryId,
   customerId: queryId,
   employeeId: queryId,
+  /** Phiếu xuất: "1" = đã đóng gói gửi đi, "0" = đã xác nhận nhưng chưa gửi. */
+  shipped: queryEnum(["1", "0"]),
 });
+
+/** Đánh dấu / bỏ đánh dấu phiếu xuất đã đóng gói gửi đi. */
+export const shippedSchema = z.object({ shipped: z.boolean("Thiếu trạng thái gửi hàng") });
 
 export type PricedDocumentInput = z.output<typeof importSchema>;
 export type ExportDocumentInput = z.output<typeof exportSchema>;

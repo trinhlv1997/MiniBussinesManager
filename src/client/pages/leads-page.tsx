@@ -6,7 +6,6 @@ import type { CustomerTier } from "@shared/labels";
 import { managesAllLeads } from "@shared/permissions";
 import type { Lead, LeadSummary } from "@shared/types";
 import { DataTable, type Column } from "@/components/common/data-table";
-import { DatePicker } from "@/components/common/date-picker";
 import { ConfirmDialog } from "@/components/common/dialogs";
 import { ExportButton, FilterSelect, RowActions, SearchInput, Toolbar, optionsFrom } from "@/components/common/list-controls";
 import { PageHeader } from "@/components/common/page-header";
@@ -15,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useSession } from "@/features/auth/use-auth";
 import { LEADS, LeadDetailDialog, LeadFormDialog, LeadStateBadge, PotentialBadge, leadRowClass, useLeadOverdue, usePicOptions, useStartCare } from "@/features/leads/lead-dialogs";
+import { LeadDateFilter, useLeadDateFilter } from "@/features/leads/lead-date-filter";
 import { InlineDate, InlineSelect, InlineText, useLeadInlineSave } from "@/features/leads/inline-edit";
 import { useEntityDialog } from "@/hooks/use-entity-dialog";
 import { useListParams } from "@/hooks/use-list-params";
@@ -87,7 +87,8 @@ export default function LeadsPage() {
   const manages = me ? managesAllLeads(me.role) : false;
   const params = useListParams();
   const dialog = useEntityDialog<Lead>();
-  const list = useResourceList<Lead>(LEADS.key, LEADS.path, params.values);
+  const dates = useLeadDateFilter();
+  const list = useResourceList<Lead>(LEADS.key, LEADS.path, { ...params.values, ...dates.apiFilters });
   const remove = useDeleteResource(LEADS.key, LEADS.path);
   const pics = usePicOptions(manages);
   const start = useStartCare();
@@ -102,8 +103,7 @@ export default function LeadsPage() {
     tier: params.get("tier"),
     source: params.get("source"),
     picEmployeeId: params.get("picEmployeeId"),
-    from: params.get("from"),
-    to: params.get("to"),
+    ...dates.apiFilters,
   };
 
   /**
@@ -241,6 +241,13 @@ export default function LeadsPage() {
           </InlineText>
         ),
     },
+    {
+      key: "createdAt", cardHidden: true,
+      header: "Ngày nhập",
+      sortKey: "createdAt",
+      className: "hidden xl:table-cell whitespace-nowrap tabular-nums",
+      cell: (row) => formatDate(row.createdAt),
+    },
     { key: "status", cardHidden: true, header: "Trạng thái", className: "hidden sm:table-cell", cell: (row) => <LeadStateBadge status={row.status} overdueDays={overdueDays(row)} /> },
     {
       key: "actions",
@@ -307,13 +314,14 @@ export default function LeadsPage() {
         {manages && (
           <FilterSelect label="PIC" allLabel="Mọi PIC" value={filters.picEmployeeId} options={pics} onChange={(picEmployeeId) => params.update({ picEmployeeId })} />
         )}
-        <div className="w-full sm:w-40">
-          <DatePicker label="Bắt đầu từ ngày" placeholder="Bắt đầu từ ngày" value={filters.from} onChange={(from) => params.update({ from })} />
-        </div>
-        <div className="w-full sm:w-40">
-          <DatePicker label="Đến ngày" placeholder="Đến ngày" value={filters.to} onChange={(to) => params.update({ to })} />
-        </div>
+        <LeadDateFilter filter={dates} />
       </Toolbar>
+      {dates.active && (dates.from || dates.to) && list.data && (
+        <p className="mb-3 text-sm text-muted-foreground">
+          <span className="font-semibold text-foreground tabular-nums">{formatNumber(list.data.pagination.total)}</span> khách{" "}
+          {dates.dateBy === "created" ? "được nhập" : "bắt đầu chăm sóc"} {dates.description}
+        </p>
+      )}
       <DataTable
         columns={columns}
         rows={list.data?.items}

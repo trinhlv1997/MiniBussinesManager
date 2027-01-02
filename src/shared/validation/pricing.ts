@@ -15,6 +15,8 @@ const prices = {
   /** Giá niêm yết = giá khách lẻ. */
   salePrice: money,
   distributorPrice: money,
+  /** Giá đại lý nhập tay (trước đây = niêm yết × tỷ lệ). */
+  dealerPrice: money,
   bulbCost: money,
   boxCost: money,
   cartonCost: money,
@@ -29,7 +31,6 @@ export const pricingSettingsSchema = z.object({
   operatingCost: money,
   shippingCost: money,
   includeCarton: z.boolean(),
-  dealerRatio: rate(1, "Tỷ lệ giá đại lý"),
 });
 
 export const discountTiersSchema = z.object({

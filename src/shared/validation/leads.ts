@@ -29,8 +29,12 @@ export const leadListQuery = z.object({
   tier: queryEnum(CUSTOMER_TIERS),
   source: queryEnum(LEAD_SOURCES),
   picEmployeeId: queryId,
+  /** Lọc theo ngày bắt đầu chăm sóc. */
   from: queryDate,
   to: queryDate,
+  /** Lọc theo ngày nhập khách vào hệ thống (created_at, tính theo giờ Việt Nam). */
+  createdFrom: queryDate,
+  createdTo: queryDate,
   sort: sortQuery(["name", "potential", "startDate", "createdAt"], "createdAt"),
 });
 

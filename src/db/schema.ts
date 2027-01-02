@@ -315,6 +315,19 @@ export const inventoryTransactionItems = sqliteTable(
   ],
 );
 
+/**
+ * Đánh dấu phiếu XUẤT đã xác nhận là "đã đóng gói, gửi đi" để khỏi gửi nhầm / gửi trùng.
+ * Bảng riêng vì phiếu đã xác nhận bị trigger khoá (trg_tx_locked_update): có dòng = đã gửi.
+ * Xoá phiếu xuất (Quản trị) thì dòng tự xoá theo.
+ */
+export const inventoryShipments = sqliteTable("inventory_shipments", {
+  transactionId: integer("transaction_id")
+    .primaryKey()
+    .references(() => inventoryTransactions.id, { onDelete: "cascade" }),
+  shippedAt: text("shipped_at").notNull().default(nowUtc),
+  shippedBy: userRef("shipped_by"),
+});
+
 /** Current stock per product. Rows are maintained only by database triggers. */
 export const inventoryBalances = sqliteTable(
   "inventory_balances",
@@ -513,6 +526,7 @@ export const pricingSettings = sqliteTable(
     /** Không còn dùng: vỏ hộp giờ tính đủ 100% vào giá gốc. Giữ cột vì không xoá dữ liệu (SQLite không bỏ cột NOT NULL nhẹ nhàng). */
     boxRatio: real("box_ratio").notNull(),
     includeCarton: integer("include_carton", { mode: "boolean" }).notNull(),
+    /** Không còn dùng: giá đại lý giờ nhập tay từng mẫu. Giữ cột như box_ratio. */
     dealerRatio: real("dealer_ratio").notNull(),
     updatedBy: userRef("updated_by"),
     updatedAt: text("updated_at").notNull().default(nowUtc),

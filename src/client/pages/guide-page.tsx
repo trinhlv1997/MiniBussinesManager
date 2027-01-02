@@ -344,6 +344,8 @@ const SECTIONS: Section[] = [
           <li>Bấm thẻ <B>Cần xử lý</B> phía trên để lọc ra các khách này. Gọi lại rồi <B>Thêm vào danh sách</B> nếu khách mua, bấm <B>Không thành công</B> nếu muốn giữ lại số liệu, hoặc bấm <B>Xoá</B> (nút đỏ trên dòng) nếu khách không còn tiềm năng.</li>
           <li>Số ngày cảnh báo do Quản trị chỉnh ở <B>Cài đặt → Khách tiềm năng</B>.</li>
         </Bullets>
+        <H3>Đếm khách nhập trong tháng</H3>
+        <p>Ở ô <B>Khoảng thời gian</B> chọn <B>Tháng này</B> (hoặc Hôm nay, Tháng trước, 30 ngày gần nhất, Tùy chọn khoảng ngày). Mặc định lọc <B>theo ngày nhập</B> (ngày khách được thêm vào hệ thống); đổi ô bên cạnh sang <B>theo ngày bắt đầu CS</B> nếu muốn xem khách bắt đầu chăm sóc trong khoảng đó. Dòng phía trên bảng cho biết có bao nhiêu khách, tính cùng các bộ lọc khác đang chọn. Chọn lại <B>Mọi thời gian</B> để bỏ lọc.</p>
         <Note>Nhân viên chỉ thấy khách mình phụ trách hoặc tự nhập. Chỉ Quản lý và Quản trị được xoá khách tiềm năng.</Note>
       </>
     ),
@@ -413,13 +415,13 @@ const SECTIONS: Section[] = [
       <>
         <p>Giá bán theo loại khách, giá vốn, lợi nhuận và chiết khấu NPP theo giá trị đơn. Giá niêm yết, giá đại lý, giá NPP ở đây cũng chính là giá của sản phẩm khi lập phiếu xuất kho.</p>
         <Bullets>
-          <li><B>Bảng giá:</B> giá niêm yết (khách lẻ), giá đại lý, giá NPP của từng mẫu. Quản trị <B>Thêm mẫu</B> (chọn sản phẩm đã có ở màn Sản phẩm), <B>Sửa giá</B> và <B>Ngừng bán</B> / Bán lại. Giá đại lý không nhập tay: luôn bằng giá niêm yết × tỷ lệ trong Thông số chung. Các bảng có cột <B>Danh mục</B> và ô <B>lọc theo danh mục</B> (giữ nguyên khi chuyển tab; file Excel / PDF xuất theo danh mục đang lọc).</li>
+          <li><B>Bảng giá:</B> giá niêm yết (khách lẻ), giá đại lý, giá NPP của từng mẫu. Quản trị <B>Thêm mẫu</B> (chọn sản phẩm đã có ở màn Sản phẩm), <B>Sửa giá</B> và <B>Ngừng bán</B> / Bán lại. Cả ba giá (niêm yết, đại lý, NPP) đều nhập tay trong <B>Sửa giá</B>; phiếu xuất kho cho Đại lý dùng đúng giá đại lý đã nhập. Các bảng có cột <B>Danh mục</B> và ô <B>lọc theo danh mục</B> (giữ nguyên khi chuyển tab; file Excel / PDF xuất theo danh mục đang lọc).</li>
           <li><B>Xuất PDF theo danh mục</B> (mọi vai trò): chọn danh mục (hoặc tất cả, nhóm theo danh mục) và kiểu bảng giá (Đầy đủ, NPP, Đại lý, Giá niêm yết), xem trước rồi in hoặc tải PDF. Chỉ có các mẫu đang kinh doanh trong Bảng giá, không có giá vốn.</li>
           <li><B>Xuất Excel cho khách</B> (mọi vai trò): chọn bảng giá NPP / Đại lý / Khách lẻ, % chiết khấu ban đầu và tên khách. File chỉ có giá bán, không có giá vốn. Khách mở file sửa được các ô màu vàng (% chiết khấu chung, % từng dòng, số lượng); giá sau chiết khấu, thành tiền và tổng cộng tự tính lại. Các ô khác được khoá để tránh sửa nhầm giá.</li>
           <li><B>Tính báo giá:</B> chọn loại khách (NPP, Đại lý, Khách lẻ), mẫu và số lượng. Khách NPP tự được chiết khấu theo tiền hàng trước chiết khấu (vd từ 50 triệu được 5%), kèm gợi ý mua thêm bao nhiêu để lên mức kế tiếp. Ô <B>Chiết khấu (%)</B> để trống là dùng mức tự động; nhập % thì dùng % đó thay cho mức tự động, áp cho mọi loại khách. Có thể tick tính VAT.</li>
           <li><B>Giá vốn & lợi nhuận</B> (chỉ Quản trị): giá gốc = giá bóng + vỏ hộp + vỏ thùng (nếu bật) + vận hành + vận chuyển; lợi nhuận và % lợi nhuận ở giá NPP, đại lý, khách lẻ.</li>
           <li><B>Chiết khấu</B> (chỉ Quản trị): sửa các mức chiết khấu NPP; bảng % lợi nhuận của từng mẫu ở mỗi mức (ô đỏ là bán lỗ) và cột <B>chiết khấu tối đa để hoà vốn</B>.</li>
-          <li><B>Thông số chung</B> và <B>Lịch sử</B> (chỉ Quản trị): chi phí vận hành, vận chuyển, bật / tắt vỏ thùng, tỷ lệ giá đại lý; mọi lần sửa giá đều ghi ai sửa, lúc nào, giá cũ và giá mới.</li>
+          <li><B>Thông số chung</B> và <B>Lịch sử</B> (chỉ Quản trị): chi phí vận hành, vận chuyển, bật / tắt vỏ thùng; mọi lần sửa giá đều ghi ai sửa, lúc nào, giá cũ và giá mới.</li>
         </Bullets>
         <Note>Chỉ Quản trị có toàn quyền. Quản lý và Nhân viên chỉ xem giá bán, xuất bảng giá và tính báo giá. Khi một dòng bán dưới giá gốc, họ chỉ thấy <B>Cần Quản trị duyệt</B>, không thấy giá vốn hay lợi nhuận.</Note>
       </>
@@ -467,6 +469,12 @@ const SECTIONS: Section[] = [
         <p className="pt-1">
           <B>Đảo ngược phiếu</B>: mở phiếu đã xác nhận → <B>Đảo ngược phiếu</B> → nhập lý do. Hệ thống tạo một phiếu đảo ngược trả tồn kho về như trước, phiếu gốc vẫn được giữ để đối chiếu. Sau đó lập lại phiếu đúng.
         </p>
+        <H3>Đánh dấu đã đóng gói, gửi hàng</H3>
+        <Bullets>
+          <li>Ở tab <B>Phiếu xuất kho</B>, cột <B>Gửi hàng</B> có ô tích cho mỗi phiếu xuất <B>đã xác nhận</B>: màu vàng là <B>Chưa gửi</B>, màu xanh là <B>Đã gửi</B>. Đóng gói và gửi hàng xong thì tích ngay để người khác không gửi trùng.</li>
+          <li>Rê chuột vào ô (hoặc mở phiếu) để xem ai đánh dấu và lúc nào. Lỡ tay tích nhầm thì bỏ tích, hệ thống hỏi lại trước khi chuyển về Chưa gửi. Mọi lần tích / bỏ tích đều ghi vào nhật ký.</li>
+          <li>Dùng bộ lọc <B>Chưa gửi hàng</B> để xem các đơn đã xuất kho nhưng còn chờ đóng gói. Phiếu nháp chưa trừ kho nên chưa tích được.</li>
+        </Bullets>
         <H3>In phiếu xuất kho (PDF)</H3>
         <Bullets>
           <li>Mở một phiếu xuất kho <B>đã xác nhận, giao cho khách hàng</B> → bấm <B>In phiếu xuất kho (PDF)</B>.</li>

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { addDays, vnToday } from "../src/shared/format";
-import { api, createAdmin, loginAsAdmin, sessionCookie } from "./helpers";
+import { api, createAdmin, loginAsAdmin, sessionCookie, testEnv } from "./helpers";
 
 const PASSWORD = "mat-khau-tiem-nang";
 let admin = "";
@@ -240,5 +240,27 @@ describe("leads: updating the note restarts care", () => {
     const row = await create(admin, lead({ startDate: old }));
     expect((await as(admin).send(`/api/leads/${row.id}/lost`, "POST", { reason: "Chê giá" })).status).toBe(200);
     expect(await put(row.id, lead({ startDate: old, note: "Gọi lại vẫn chê" }))).toMatchObject({ startDate: old, status: "lost" });
+  });
+});
+
+describe("leads: created-date filter", () => {
+  it("counts leads entered in a Vietnam-time date range", async () => {
+    const setCreated = (id: number, at: string) => testEnv.DB.prepare("UPDATE leads SET created_at = ? WHERE id = ?").bind(at, id).run();
+    const endOfMonth = await create(admin, lead({ phone: "0912 000 001" }));
+    const earlyNextDay = await create(admin, lead({ phone: "0912 000 002" }));
+    const lastMonth = await create(admin, lead({ phone: "0912 000 003" }));
+    // 2026-12-31 23:30 giờ VN = 16:30Z; 2027-01-01 06:30 giờ VN = 2026-12-31 23:30Z.
+    await setCreated(endOfMonth.id, "2026-12-31T16:30:00.000Z");
+    await setCreated(earlyNextDay.id, "2026-12-31T23:30:00.000Z");
+    await setCreated(lastMonth.id, "2026-11-30T10:00:00.000Z");
+
+    const ids = async (query: string) =>
+      (await data<{ items: { id: number }[]; pagination: { total: number } }>(await as(admin).get(`/api/leads?${query}`)));
+    const december = await ids("createdFrom=2026-12-01&createdTo=2026-12-31");
+    expect(december.pagination.total).toBe(1);
+    expect(december.items.map((row) => row.id)).toEqual([endOfMonth.id]);
+    const january = await ids("createdFrom=2027-01-01");
+    expect(january.items.map((row) => row.id)).toEqual([earlyNextDay.id]);
+    expect((await as(admin).get("/api/leads?createdFrom=31-12-2026")).status).toBe(422);
   });
 });

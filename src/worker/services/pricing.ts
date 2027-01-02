@@ -8,7 +8,6 @@ import {
   baseCost,
   breakEvenDiscount,
   cartonShare,
-  dealerPriceOf,
   discountedPrice,
   listPriceFor,
   marginOf,
@@ -55,7 +54,6 @@ export async function getPricingSettings(db: Db): Promise<PricingSettings> {
       operatingCost: pricingSettings.operatingCost,
       shippingCost: pricingSettings.shippingCost,
       includeCarton: pricingSettings.includeCarton,
-      dealerRatio: pricingSettings.dealerRatio,
     })
     .from(pricingSettings)
     .where(eq(pricingSettings.id, SETTINGS_ID))
@@ -178,7 +176,7 @@ export async function listPricing(db: Db, actor: Actor, query: { search?: string
 
 export function listCandidates(db: Db): Promise<PricingCandidate[]> {
   return db
-    .select({ id: products.id, sku: products.sku, name: products.name, salePrice: products.salePrice, distributorPrice: products.distributorPrice })
+    .select({ id: products.id, sku: products.sku, name: products.name, salePrice: products.salePrice, distributorPrice: products.distributorPrice, dealerPrice: products.dealerPrice })
     .from(products)
     .leftJoin(productCosts, eq(productCosts.productId, products.id))
     .where(and(isNull(productCosts.productId), eq(products.status, "active")))
@@ -309,11 +307,10 @@ export async function addPricingProduct(db: Db, actor: Actor, input: PricingProd
   if (product.enrolled !== null) throw new ApiError(409, "DUPLICATE", "Sản phẩm đã có trong bảng giá", { productId: "Sản phẩm đã có trong bảng giá" });
 
   const settings = await getPricingSettings(db);
-  const dealerPrice = dealerPriceOf(input.salePrice, settings);
-  const after = { ...(await productAfter(db, input.productId)), ...input, dealerPrice };
+  const after = { ...(await productAfter(db, input.productId)), ...input };
   await runBatch(db, [
     db.insert(productCosts).values({ productId: input.productId, bulbCost: input.bulbCost, boxCost: input.boxCost, cartonCost: input.cartonCost, createdBy: actor.id, updatedBy: actor.id }),
-    db.update(products).set({ salePrice: input.salePrice, distributorPrice: input.distributorPrice, dealerPrice, updatedBy: actor.id }).where(eq(products.id, input.productId)),
+    db.update(products).set({ salePrice: input.salePrice, distributorPrice: input.distributorPrice, dealerPrice: input.dealerPrice, updatedBy: actor.id }).where(eq(products.id, input.productId)),
     ...historyQueries(db, actor, productHistory(input.productId, product, after)),
     auditQuery(db, actor.id, "pricing.product_add", "product", String(input.productId), { sku: product.sku }),
   ]);
@@ -334,7 +331,7 @@ async function productAfter(db: Db, productId: number) {
 
 export async function updatePricingProduct(db: Db, actor: Actor, productId: number, input: PricingProductInput) {
   const [before, settings] = await Promise.all([pricingRow(db, productId), getPricingSettings(db)]);
-  const after: PricingRow = { ...before, ...input, dealerPrice: dealerPriceOf(input.salePrice, settings) };
+  const after: PricingRow = { ...before, ...input };
   await runBatch(db, [
     db
       .update(productCosts)
@@ -365,7 +362,8 @@ export async function updatePricingSettings(db: Db, actor: Actor, input: Pricing
   const queries: BatchItem<"sqlite">[] = [
     db
       .insert(pricingSettings)
-      .values({ id: SETTINGS_ID, ...input, boxRatio: 1, updatedBy: actor.id })
+      // box_ratio, dealer_ratio: cột cũ không còn dùng, chỉ để thoả NOT NULL khi bảng chưa có dòng.
+      .values({ id: SETTINGS_ID, ...input, boxRatio: 1, dealerRatio: 0, updatedBy: actor.id })
       .onConflictDoUpdate({ target: pricingSettings.id, set: { ...input, updatedBy: actor.id, updatedAt: new Date().toISOString() } }),
     ...historyQueries(
       db,
@@ -373,17 +371,6 @@ export async function updatePricingSettings(db: Db, actor: Actor, input: Pricing
       (Object.keys(input) as (keyof PricingSettingsInput)[]).map((field) => ({ scope: "settings", field, oldValue: before[field], newValue: input[field] })),
     ),
   ];
-  // Giá đại lý = niêm yết × tỷ lệ: đổi tỷ lệ thì ghi lại giá đại lý của các mẫu trong bảng giá, để phiếu xuất kho dùng đúng giá.
-  if (input.dealerRatio !== before.dealerRatio) {
-    for (const row of await pricingRows(db)) {
-      const dealerPrice = dealerPriceOf(row.salePrice, input);
-      if (dealerPrice === row.dealerPrice) continue;
-      queries.push(
-        db.update(products).set({ dealerPrice, updatedBy: actor.id }).where(eq(products.id, row.productId)),
-        ...historyQueries(db, actor, [{ scope: "product", productId: row.productId, field: "dealerPrice", oldValue: row.dealerPrice, newValue: dealerPrice }]),
-      );
-    }
-  }
   queries.push(auditQuery(db, actor.id, "pricing.settings_update", "pricing_settings", String(SETTINGS_ID)));
   await runBatch(db, queries);
   return getPricingSettings(db);

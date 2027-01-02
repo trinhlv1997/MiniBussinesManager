@@ -763,3 +763,49 @@ describe("reports", () => {
     expect(sheet.cell(0, "Ngày")?.type).toBe("date");
   });
 });
+
+describe("shipped exports", () => {
+  const ship = (id: number, shipped: boolean) => post(`/api/inventory/transactions/${id}/shipped`, { shipped });
+  const listIds = async (query: string) =>
+    (await read<{ items: { id: number }[] }>(`/api/inventory/transactions?type=export&${query}`)).items.map((row) => row.id);
+
+  it("marks a confirmed export as shipped, filters by it and can undo it", async () => {
+    await create("import", PEN, 10);
+    const sent = await create("export", PEN, 2);
+    const waiting = await create("export", PEN, 1);
+    const draft = await create("export", PEN, 1, false);
+    expect(sent.shippedAt).toBeNull();
+
+    const marked = await ship(sent.id, true);
+    expect(marked.status).toBe(200);
+    const detail = await dataOf<InventoryTransactionDetail>(marked);
+    expect(detail.shippedAt).not.toBeNull();
+    expect(detail.shippedBy).not.toBeNull();
+    // Đánh dấu lần nữa không đổi gì, không lỗi.
+    expect((await ship(sent.id, true)).status).toBe(200);
+
+    expect(await listIds("shipped=1")).toEqual([sent.id]);
+    // "Chưa gửi" chỉ gồm phiếu đã xác nhận, không gồm phiếu nháp.
+    expect(await listIds("shipped=0")).toEqual([waiting.id]);
+
+    expect((await ship(sent.id, false)).status).toBe(200);
+    expect((await read<InventoryTransactionDetail>(`/api/inventory/transactions/${sent.id}`)).shippedAt).toBeNull();
+    expect(await stock()).toBe(7);
+    expect(draft.status).toBe("draft");
+  });
+
+  it("refuses drafts and non-export documents, and drops the mark when the export is deleted", async () => {
+    const imported = await create("import", PEN, 10);
+    const draft = await create("export", PEN, 1, false);
+    expect((await ship(imported.id, true)).status).toBe(409);
+    expect((await ship(draft.id, true)).status).toBe(409);
+    expect((await post(`/api/inventory/transactions/${draft.id}/shipped`, {})).status).toBe(422);
+
+    const sent = await create("export", PEN, 2);
+    expect((await ship(sent.id, true)).status).toBe(200);
+    expect((await api(`/api/inventory/transactions/${sent.id}`, { method: "DELETE", cookie })).status).toBe(200);
+    const left = await env.DB.prepare("SELECT COUNT(*) AS n FROM inventory_shipments").first<{ n: number }>();
+    expect(left?.n).toBe(0);
+    await expectLedgerMatchesBalances();
+  });
+});

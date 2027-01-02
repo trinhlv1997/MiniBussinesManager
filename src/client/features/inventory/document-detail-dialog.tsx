@@ -24,6 +24,7 @@ import { canExportInvoice, downloadInvoicePdf } from "./invoice-pdf";
 import { InvoicePreviewDialog } from "./invoice-preview-dialog";
 import { RecordHistory } from "@/features/audit/record-history";
 import { useUserNames } from "@/features/users/use-user-names";
+import { ShippedToggle, canMarkShipped } from "./shipped-toggle";
 
 const BASE = "/inventory/transactions";
 
@@ -170,6 +171,7 @@ export function DocumentDetailDialog({ id, onClose }: { id: number; onClose: () 
                 ["Ngày chứng từ", formatDate(data.transactionDate)],
                 ["Lập phiếu", byWhom(data.createdBy, data.createdAt)],
                 ["Xác nhận", byWhom(data.confirmedBy, data.confirmedAt)],
+                ...(canMarkShipped(data) ? ([["Gửi hàng", <ShippedToggle key="shipped" row={data} showMeta />]] as [string, ReactNode][]) : []),
                 ...(data.type === "export"
                   ? ([["Người nhận", data.recipientCode && <RecipientLink key="recipient" document={data} />]] as [string, ReactNode][])
                   : []),

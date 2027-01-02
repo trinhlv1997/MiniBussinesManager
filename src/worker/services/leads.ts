@@ -1,5 +1,5 @@
-import { and, asc, count, desc, eq, getTableColumns, gte, inArray, lte, ne, or, sql } from "drizzle-orm";
-import { formatDate, formatDateTime, vnToday } from "@shared/format";
+import { and, asc, count, desc, eq, getTableColumns, gte, inArray, lt, lte, ne, or, sql } from "drizzle-orm";
+import { formatDate, formatDateTime, vnDayEndUtc, vnDayStartUtc, vnToday } from "@shared/format";
 import { CUSTOMER_TIER_LABELS, type CustomerType } from "@shared/labels";
 import { LEAD_POTENTIAL_LABELS, LEAD_SOURCE_LABELS, LEAD_STATUS_LABELS, isLeadOpen, leadOpenStatus, leadOverdueCutoff } from "@shared/leads";
 import { canAssignTier, managesAllLeads } from "@shared/permissions";
@@ -66,6 +66,8 @@ export async function listLeads(db: Db, query: LeadListQuery, actor: Actor) {
     query.picEmployeeId ? eq(leads.picEmployeeId, query.picEmployeeId) : undefined,
     query.from ? gte(leads.startDate, query.from) : undefined,
     query.to ? lte(leads.startDate, query.to) : undefined,
+    query.createdFrom ? gte(leads.createdAt, vnDayStartUtc(query.createdFrom)) : undefined,
+    query.createdTo ? lt(leads.createdAt, vnDayEndUtc(query.createdTo)) : undefined,
     query.search ? matchSearch(leads.searchText, query.search) : undefined,
   );
   const direction = query.dir === "asc" ? asc : desc;
